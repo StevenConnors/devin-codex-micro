@@ -234,6 +234,8 @@ class Server:
 
     def close(self, conn):
         before = self.active
+        if self.dial_down and self.dial_down[0] is conn:
+            self.dial_down = None
         if conn in self.editors:
             self.editors.remove(conn)
         self.cloud_clients.discard(conn)
@@ -269,17 +271,17 @@ class Server:
         if not self.editors:
             return
         editor = self.editors[-1]
-        if editor in self.cloud_clients:
-            params = payload.get('params', payload.get('p'))
-            if key == 'ENC_CLK':
-                self.dial_down = (editor, time.monotonic())
-                return
-            if (isinstance(params, dict) and params.get('k') == 'ENC_CLK'
-                    and params.get('act') == 0 and self.dial_down):
-                origin, start = self.dial_down
-                self.dial_down = None
-                if editor is origin:
-                    key = 'ENC_HOLD' if time.monotonic() - start >= 0.65 else 'ENC_CLK'
+        if key == 'ENC_CLK':
+            self.dial_down = (editor, time.monotonic())
+            return
+        params = payload.get('params', payload.get('p'))
+        if (payload.get('method', payload.get('m')) == hid.EVENT_KEY
+                and isinstance(params, dict) and params.get('k') == 'ENC_CLK'
+                and params.get('act') == 0 and self.dial_down):
+            origin, start = self.dial_down
+            self.dial_down = None
+            if editor is origin:
+                key = 'ENC_HOLD' if time.monotonic() - start >= 0.65 else 'ENC_CLK'
         if key:
             board = self.active
             if editor in self.keyboard_clients and key in ('ENC_CW', 'ENC_CC'):

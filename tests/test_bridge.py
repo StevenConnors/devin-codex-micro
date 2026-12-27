@@ -32,6 +32,33 @@ class PadTest(unittest.TestCase):
                     server.tick()
                     self.assertEqual(stop.called, identity != (transport, 101))
 
+    def test_dial_dispatches_once_on_release(self):
+        server = micro.Server(False)
+        self.addCleanup(server.sel.close)
+        editor = object()
+        down, up = micro.simulated('ENC_CLK', False)
+        with patch.object(server, 'send') as send, patch.object(micro.time, 'monotonic') as clock:
+            for source in ('local', 'cloud'):
+                server.process(editor, dict(op='subscribe', source=source, focused=True))
+                for duration, key in [(0.64, 'ENC_CLK'), (0.65, 'ENC_HOLD')]:
+                    send.reset_mock()
+                    clock.return_value = 0
+                    server.receive_pad(down)
+                    send.assert_not_called()
+                    clock.return_value = duration
+                    server.receive_pad(up)
+                    server.receive_pad(up)
+                    event = dict(type='key', key=key)
+                    if source == 'cloud':
+                        event['source'] = source
+                    send.assert_called_once_with(editor, event)
+            server.receive_pad(down)
+            server.process(object(), dict(op='subscribe', source='local', focused=True))
+            send.reset_mock()
+            server.receive_pad(up)
+            send.assert_not_called()
+            self.assertIsNone(server.dial_down)
+
     def test_protocol(self):
         for transport, size, prefix in [(hid.TRANSPORT_USB, 63, [2]), (hid.TRANSPORT_BLE, 64, [6, 2])]:
             pad = micro.SimulatedPad(transport)
