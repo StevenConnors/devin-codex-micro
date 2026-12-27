@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+node_modules/
+*.vsix
+*.log
+/extension/composer
+/extension/keyboard
+/extension/recent
+/tests/decision-test
+/micro-validation.txt
