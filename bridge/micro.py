@@ -406,7 +406,7 @@ class Server:
             self.dirty = False
         if time.monotonic() >= self.next_check:
             self.next_check = time.monotonic() + 2
-            if hid.device_transport() != self.device.transport:
+            if hid.device_identity() != (self.device.transport, self.device.registry_id):
                 self.device.request_stop()
 
     def run(self):

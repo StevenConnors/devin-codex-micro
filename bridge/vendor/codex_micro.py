@@ -222,6 +222,8 @@ def _configure() -> None:
     ]
     _iokit.IOIteratorNext.restype = ctypes.c_uint
     _iokit.IOIteratorNext.argtypes = [ctypes.c_uint]
+    _iokit.IORegistryEntryGetRegistryEntryID.restype = ctypes.c_int
+    _iokit.IORegistryEntryGetRegistryEntryID.argtypes = [ctypes.c_uint, ctypes.POINTER(ctypes.c_uint64)]
     _iokit.IORegistryEntryCreateCFProperty.restype = ctypes.c_void_p
     _iokit.IORegistryEntryCreateCFProperty.argtypes = [
         ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32,
@@ -321,7 +323,9 @@ class Device:
     and read the keys in a single process.
     """
 
-    def __init__(self, ref: Any, transport: str = TRANSPORT_USB, *, dedicated_usb: bool = False) -> None:
+    def __init__(self, ref: Any, transport: str = TRANSPORT_USB, *,
+                 dedicated_usb: bool = False, registry_id: Optional[int] = None) -> None:
+        self.registry_id = registry_id
         self._dedicated_usb = dedicated_usb
         self._ref = ref
         self._closed = False
@@ -606,6 +610,14 @@ def _matching_service() -> Optional[Tuple[int, str]]:
     return best
 
 
+def _registry_id(service: int) -> Optional[int]:
+    assert _iokit is not None
+    entry_id = ctypes.c_uint64()
+    if _iokit.IORegistryEntryGetRegistryEntryID(service, ctypes.byref(entry_id)) != 0:
+        return None
+    return entry_id.value
+
+
 def open_device() -> Optional[Device]:
     """Open the pad, or return ``None`` if it is absent or unreachable.
 
@@ -624,6 +636,9 @@ def open_device() -> Optional[Device]:
         return None
     service, transport = found
     try:
+        registry_id = _registry_id(service)
+        if registry_id is None:
+            return None
         dedicated_usb = transport == TRANSPORT_USB and _prop_int(service, 'PrimaryUsagePage') == 0xFF00
         ref = _iokit.IOHIDDeviceCreate(None, service)
     finally:
@@ -635,15 +650,11 @@ def open_device() -> Optional[Device]:
         if _cf is not None:
             _cf.CFRelease(ref)
         return None
-    return Device(ref, transport=transport, dedicated_usb=dedicated_usb)
+    return Device(ref, transport=transport, dedicated_usb=dedicated_usb, registry_id=registry_id)
 
 
-def device_transport() -> Optional[str]:
-    """The transport of the pad we would open, or ``None`` if absent.
-
-    Needs no permission and no open, so it is safe to poll - which is how the
-    reconnect loop notices the pad coming and going.
-    """
+def device_identity() -> Optional[Tuple[str, int]]:
+    """Identify the preferred attachment, including reconnects on the same bus."""
     if not is_supported():
         return None
     found = _matching_service()
@@ -651,8 +662,16 @@ def device_transport() -> Optional[str]:
         return None
     assert _iokit is not None
     service, transport = found
-    _iokit.IOObjectRelease(service)
-    return transport
+    try:
+        registry_id = _registry_id(service)
+        return None if registry_id is None else (transport, registry_id)
+    finally:
+        _iokit.IOObjectRelease(service)
+
+
+def device_transport() -> Optional[str]:
+    identity = device_identity()
+    return identity[0] if identity else None
 
 
 def device_present() -> bool:
@@ -676,6 +695,7 @@ __all__ = [
     "TRANSPORT_NOTE",
     "TRANSPORT_USB",
     "VENDOR_ID",
+    "device_identity",
     "device_present",
     "device_transport",
     "frame_message",

@@ -20,6 +20,18 @@ def event(name, session="one", prompt=None):
 
 
 class PadTest(unittest.TestCase):
+    def test_reconnect_between_polls(self):
+        server = micro.Server(False)
+        self.addCleanup(server.sel.close)
+        for transport in (hid.TRANSPORT_USB, hid.TRANSPORT_BLE):
+            server.device = hid.Device(None, transport, registry_id=101)
+            for identity in ((transport, 101), (transport, 102), None, ('other', 101)):
+                server.next_check = 0
+                with patch.object(hid, 'device_identity', return_value=identity), \
+                     patch.object(server.device, 'request_stop') as stop:
+                    server.tick()
+                    self.assertEqual(stop.called, identity != (transport, 101))
+
     def test_protocol(self):
         for transport, size, prefix in [(hid.TRANSPORT_USB, 63, [2]), (hid.TRANSPORT_BLE, 64, [6, 2])]:
             pad = micro.SimulatedPad(transport)
