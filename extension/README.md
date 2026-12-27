@@ -34,8 +34,10 @@ In a focused Agents chat, tap MIC to record. Tap MIC again to stop and edit,
 then press CODEX with the composer focused. To restore the old Cloud send
 button instead of Return, set `devinMicro.bindings` to `{"ACT12":"send"}`.
 Devin needs Accessibility access and microphone access. Run `npm run
-vscode:prepublish` to build the native helpers. Use `--check` with `keyboard`
-or `composer voice` to check readiness without pressing anything.
+vscode:prepublish` to build the native helpers. With Devin focused, `./keyboard --check` checks permissions and focus once,
+without reading stdin or posting events. Use `./keyboard --dry-run` for a stream
+of timestamped actions without posting keys. `./composer voice --check` checks
+voice readiness without recording.
 
 ## Request keys
 

@@ -45,17 +45,25 @@ static const char *press(const char *action, long long timeMs, BOOL check) {
 
 int main(int argc, char **argv) {
     BOOL check = argc == 2 && !strcmp(argv[1], "--check");
-    if (argc != 1 && !check) return 2;
+    BOOL dryRun = argc == 2 && !strcmp(argv[1], "--dry-run");
+    if (argc != 1 && !check && !dryRun) return 2;
     if (!AXIsProcessTrusted() || !CGPreflightPostEventAccess()) {
         puts("Accessibility permission required");
         return 1;
+    }
+    if (check) {
+        @autoreleasepool {
+            BOOL ready = focusedDevin() > 0;
+            puts(ready ? "Ready" : "Devin is not focused");
+            return ready ? 0 : 1;
+        }
     }
     char line[80], action[16], extra;
     long long timeMs;
     while (fgets(line, sizeof(line), stdin)) {
         @autoreleasepool {
             if (sscanf(line, "%lld %15s %c", &timeMs, action, &extra) != 2) return 2;
-            puts(press(action, timeMs, check));
+            puts(press(action, timeMs, dryRun));
             fflush(stdout);
         }
     }
