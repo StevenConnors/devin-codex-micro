@@ -1,0 +1,48 @@
+{
+  "name": "devin-micro",
+  "displayName": "Devin Micro",
+  "description": "Switch between recent Cloud chats or Local sessions using the Codex Micro.",
+  "publisher": "local-micro",
+  "version": "0.6.0",
+  "private": true,
+  "engines": { "vscode": "^1.92.0" },
+  "main": "./extension.js",
+  "scripts": {
+    "vscode:prepublish": "clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices composer.m -o composer && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics recent.m -o recent && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics keyboard.m -o keyboard"
+  },
+  "files": ["keyboard", "recent", "composer", "extension.js", "actions.js", "README.md"],
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "devinMicro.slots", "title": "Devin Micro: Show Agent Keys" },
+      { "command": "devinMicro.log", "title": "Devin Micro: Show Connection Log" }
+    ],
+    "configuration": {
+      "title": "Devin Micro",
+      "properties": {
+        "devinMicro.source": {
+          "type": "string", "scope": "application", "default": "cloud",
+          "enum": ["cloud", "local"],
+          "description": "Follow the first six visible rows in Agents → Recent (including expanded children), or Devin Local hook slots."
+        },
+        "devinMicro.bindings": {
+          "type": "object",
+          "scope": "application",
+          "description": "Override a control with a named action. ACT11 shares ACT10.",
+          "default": {},
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["next", "previous", "new", "search", "focus", "submit", "cancel", "voice", "mode", "slots", "settings", "plan", "back", "forward", "sidebar", "fork", "approve", "decline", "send", "tab", "shiftTab", "enter", "off"]
+          }
+        },
+        "devinMicro.preview": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Log actions instead of sending them to Desktop."
+        }
+      }
+    }
+  }
+}
