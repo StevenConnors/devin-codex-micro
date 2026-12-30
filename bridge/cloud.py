@@ -7,6 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 
 
+def session_state(row):
+    state = row.get('state')
+    if state in ('review', 'working', 'waiting', 'unread', 'error'):
+        return state
+    return 'assigned'
+
+
 def sidebar_slots(rows):
     if not isinstance(rows, list) or len(rows) > 6:
         raise ValueError('Unexpected Recent rows')
@@ -18,10 +25,7 @@ def sidebar_slots(rows):
         if not isinstance(sid, str) or not re.fullmatch(r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})', sid):
             raise ValueError('Unsupported Recent session')
         title = ' '.join(row['title'].split())[:72] or 'Untitled'
-        state = row.get('state')
-        if state not in ('review', 'working', 'waiting'):
-            state = 'assigned'
-        slots.append(dict(id=sid, title=title, source='cloud', state=state))
+        slots.append(dict(id=sid, title=title, source='cloud', state=session_state(row)))
     return slots + [None] * (6 - len(slots))
 
 
@@ -44,7 +48,7 @@ def recent(rows):
     for sid in sorted(sessions, key=lambda k: sessions[k]['last_activity_at'], reverse=True)[:6]:
         row = sessions[sid]
         title = ' '.join(str(row.get('title') or 'Untitled').split())[:96]
-        result.append(dict(id=sid, title=title, source='cloud', state='assigned'))
+        result.append(dict(id=sid, title=title, source='cloud', state=session_state(row)))
     return result + [None] * (6 - len(result))
 
 

@@ -160,19 +160,22 @@ class PipelineTest(unittest.TestCase):
         hook_config = json.loads(self.cli("hook-config"))["hooks"]
         self.assertEqual(set(hook_config), set(micro.EVENTS))
         first, read = self.editor()
-        for name, state in [
-            ("SessionStart", "idle"), ("UserPromptSubmit", "working"),
-            ("PermissionRequest", "waiting"), ("PreToolUse", "working"),
-            ("PostToolUse", "tool-error"), ("Stop", "stopped")
+        for name, state, color in [
+            ("SessionStart", "idle", 0xFFFFFF), ("UserPromptSubmit", "working", 0x304FFE),
+            ("PermissionRequest", "waiting", 0xFF6D00), ("PreToolUse", "working", 0x304FFE),
+            ("PostToolUse", "tool-error", 0xFF0033), ("Stop", "stopped", 0x00FF4C)
         ]:
             data = dict(event(name), prompt="private", tool_response={"success": False})
             self.assertEqual(self.cli("hook", data=data), b"")
             self.assertEqual(read()["slots"][0]["state"], state)
             snapshot = self.cli("status")
             self.assertNotIn(b"private", snapshot)
-            self.assertEqual(json.loads(snapshot)["leds"]["p"][0]["c"], micro.COLORS[state])
-        self.cli("press", "AG00", "--ble")
-        self.assertEqual(read(), {"type": "slot", "index": 0, "id": "one"})
+            light = json.loads(snapshot)["leds"]["p"][0]
+            self.assertEqual((light["c"], light["e"]), (color, 1 if state == "idle" else 4))
+            if state == "idle":
+                self.cli("press", "AG00", "--ble")
+                self.assertEqual(read(), {"type": "slot", "index": 0, "id": "one"})
+                self.assertEqual(json.loads(self.cli("status"))["leds"]["p"][0]["e"], 4)
         _, read2 = self.editor()
         self.cli("press", "LEFT")
         self.assertEqual(read2()["key"], "LEFT")

@@ -25,8 +25,14 @@ EVENTS = {
     "PermissionRequest": "waiting", "PostToolUse": "working", "Stop": "stopped",
     "SessionEnd": None,
 }
-COLORS = {"assigned": 0xFFFFFF, "idle": 0x756F93, "working": 0x277BFF, "waiting": 0xFF9900,
-          "review": 0x28BC78, "stopped": 0x28BC78, "tool-error": 0xE03845}
+# Agent emitters in https://learn.chatgpt.com/docs/features/codex-micro
+COLORS = {
+    "assigned": 0xFFFFFF, "idle": 0xFFFFFF,
+    "working": 0x304FFE,
+    "waiting": 0xFF6D00,
+    "unread": 0x00FF4C, "review": 0x00FF4C, "stopped": 0x00FF4C,
+    "error": 0xFF0033, "tool-error": 0xFF0033,
+}
 CONTROLS = ("ACT06", "ACT07", "ACT08", "ACT09", "ACT10", "ACT11", "ACT12",
             "ENC_CLK", "ENC_CW", "ENC_CC")
 DIRECTIONS = ("RIGHT", "DOWN", "LEFT", "UP")
@@ -41,8 +47,10 @@ def led_message(slots, selected=None):
     entries = []
     for i, slot in enumerate(slots):
         state = slot["state"] if slot else None
-        entries.append(dict(id=i, c=COLORS.get(state, 0), b=0.75 if state else 0,
-                            e=4 if state == "waiting" or (state == 'assigned' and i == selected) else 1, s=0.45, sk=0, sa=0))
+        color = COLORS.get(state, 0)
+        pulse = color != 0 and i == selected
+        entries.append(dict(id=i, c=color, b=0.75 if color else 0,
+                            e=4 if pulse else 1, s=0.45, sk=0, sa=0))
     return hid.notification("v.oai.thstatus", entries)
 
 
@@ -273,11 +281,14 @@ class Server:
     def lights(self):
         return led_message(self.active.slots, self.active.selected)
 
-    def refresh(self):
+    def refresh_lights(self):
         if self.simulation:
             self.device.send(self.lights())
         else:
             self.dirty = True
+
+    def refresh(self):
+        self.refresh_lights()
         self.broadcast()
 
     def poll_cloud(self):
@@ -355,8 +366,12 @@ class Server:
             if board is self.sidebar and key in AGENTS + ('ENC_CW', 'ENC_CC'):
                 self.send(editor, {'type': 'recent', 'key': key, 'generation': self.generation})
                 return
+            previous = board.selected
             action = board.action(key)
-            if board is not self.board:
+            if board is self.board:
+                if board.selected != previous:
+                    self.refresh_lights()
+            else:
                 action['source'] = 'cloud'
                 if key in AGENTS:
                     action['tap'] = True
