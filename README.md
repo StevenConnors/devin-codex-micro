@@ -2,7 +2,7 @@
 
 Use a [Work Louder Codex Micro](https://developers.openai.com/codex/features/codex-micro) to switch chats, dictate prompts, and answer requests in Devin Desktop on macOS. A Python bridge reads the device over **USB or Bluetooth Low Energy**. A Devin Desktop extension routes each press to the app.
 
-**Devin Micro 0.8.1 uses layer 2.** Keep layer 1 for Codex. Tap the bottom-left touch sensor to cycle layers. Hover over **Micro** in the Desktop status bar to see the current layer. On any other layer or when the layer is unknown, the bridge pauses Devin input and key-light updates.
+**Devin Micro 0.8.2 uses layer 2.** Keep layer 1 for Codex. Tap the bottom-left touch sensor to cycle layers. Hover over **Micro** in the Desktop status bar to see the current layer. On any other layer or when the layer is unknown, the bridge pauses Devin input and key-light updates.
 
 This is an unofficial integration. It uses internal Desktop commands and English macOS Accessibility labels, which may change between releases. No separate Cloud API key or firmware modification is required.
 
@@ -36,7 +36,7 @@ The table describes the [settings below](#2-apply-the-control-profile). USB and 
 | MIC | `ACT10` + `ACT11` | Start dictation; tap again to stop and edit | Invoke Desktop voice input if available |
 | CODEX logo | `ACT12` | Stop and send while recording; otherwise Return | Return |
 
-**FAST:** With Devin focused, press the leftmost key in row 3 to mark the open Cloud chat done. Keep **Recent** expanded. FAST checks the current chat rather than the last key you pressed. It ignores Bots, missing or ambiguous selections, and repeat presses within 1.5 seconds. Set `"ACT06": "mode"` to restore mode cycling.
+**FAST:** With Devin focused, press the leftmost key in row 3 to mark the open Cloud chat done. Keep **Recent** expanded. FAST checks the current chat rather than the last key you pressed. A second press after 1.5 seconds marks the chat not done. FAST ignores Bots and an ambiguous or different selected Recent chat. Set `"ACT06": "mode"` to restore mode cycling.
 
 **Bots:** In Cloud mode, press SPLIT to switch views. Keep the sidebar open. Keys 1–6 open the first six bots in sidebar order, without sending a message. Remove any old `ACT09` override such as `new` or `fork` to use the toggle. The dial stays on New Session with the profile below.
 
@@ -59,7 +59,7 @@ git clone https://github.com/StevenConnors/devin-codex-micro.git
 cd devin-codex-micro
 ```
 
-From the repository root, run `node -p "require('./extension/package.json').version"` and confirm you have `0.8.1`. Then build and install the extension.
+From the repository root, run `node -p "require('./extension/package.json').version"` and confirm you have `0.8.2`. Then build and install the extension.
 
 ```sh
 (

@@ -87,8 +87,9 @@ async function dispatch(api, event, {bindings = {}, preview, focused, composer, 
     if (!stillActive()) return;
     const view = await readView();
     if (view.bots || !/^[0-9a-f]{32}$/.test(view.session) || !stillActive()) return;
-    // Desktop exposes a toggle. Never use the remembered session or a Done-folder link.
-    if (await currentRecent() !== view.session || !stillActive()) return;
+    // The toggle acts on the open chat, never selectedSession; refuse a different or ambiguous current Recent chat.
+    const current = await currentRecent();
+    if ((current !== view.session && current !== 'none') || !stillActive()) return;
     return run(id);
   }
   if (action === 'toggleBots') {

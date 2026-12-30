@@ -40,6 +40,7 @@ int main(void) {
         NSMutableDictionary *other = [active mutableCopy];
         other[@"AXURL"] = [NSURL URLWithString:@"https://example.org/sessions/def"];
         id conflict = @{@"AXDOMClassList": @[@"group/button"], @"AXChildren": @[active, other]};
+        assert([currentSession(@{@"AXChildren": (@[inactive, hidden])}, clip) isEqual:@""]);
         assert(!currentSession(@{@"AXChildren": (@[inactive, hidden, active])}, clip));
         assert(!currentSession(conflict, clip));
         assert(!currentSession(row, CGRectOffset(clip, 0, 200)));

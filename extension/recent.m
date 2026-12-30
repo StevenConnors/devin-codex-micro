@@ -195,6 +195,7 @@ static NSString *currentSession(id list, CGRect clip) {
         visible |= CGRectIntersectsRect(clip, bounds(link));
         if (![attr(link, @"AXARIACurrent") isEqual:@"page"]) return nil;
     }
+    if (!links.count) return @"";
     return visible ? [path substringFromIndex:10] : nil;
 }
 
@@ -210,7 +211,7 @@ int main(int argc, char **argv) {
         if (argc == 2 && !strcmp(argv[1], "--current")) {
             NSString *session = list ? currentSession(list, viewport(list, window)) : nil;
             if (session && devin.active && [window isEqual:attr(app, @"AXFocusedWindow")])
-                puts(session.UTF8String);
+                puts(session.length ? session.UTF8String : "none");
             return 0;
         }
         if (!list) return 3;

@@ -70,7 +70,7 @@ test('only approved actions, no workspace commands or background submits', async
   assert.deepEqual(calls, [['devinMicro.slots']]);
 });
 
-test('FAST only marks the focused Cloud session done with a matching current Recent link', async () => {
+test('FAST toggles only the focused Cloud session with a matching or absent current Recent link', async () => {
   const {send, calls} = harness();
   const fast = {...key('ACT06'), source: 'cloud'};
   const session = 'a'.repeat(32);
@@ -86,13 +86,22 @@ test('FAST only marks the focused Cloud session done with a matching current Rec
   for (const view of [{bots: true, session}, {bots: false}, {session: 'acp/devin-cli/local'}]) {
     await send(fast, {...options, readView: async () => view});
   }
+  for (const view of [{bots: true, session}, {bots: false}, {session: 'acp/devin-cli/local'}]) {
+    await send(fast, {...options, readView: async () => view, currentRecent: async () => 'none'});
+  }
   await send(fast, {...options, currentRecent: async () => 'b'.repeat(32)});
+  await send(fast, {...options, currentRecent: async () => ''});
   await send(fast, {...options, currentRecent: async () => null});
   await send(fast, {...options, stillActive: () => false});
   await send({...fast, key: 'ENC_CW'}, {...options, bindings: {ENC_CW: 'done'}});
   assert.deepEqual(calls, []);
   await send(fast, options);
   assert.deepEqual(calls, [['devin.webapp.SessionToggleDone']]);
+  await send(fast, {...options, currentRecent: async () => 'none'});
+  assert.deepEqual(calls, [
+    ['devin.webapp.SessionToggleDone'],
+    ['devin.webapp.SessionToggleDone']
+  ]);
   const missing = harness(true, ['devin.webapp.SessionStopDevin']);
   await assert.rejects(missing.send(fast, options), /No done/);
   assert.deepEqual(missing.calls, []);

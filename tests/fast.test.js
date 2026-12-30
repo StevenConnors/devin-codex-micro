@@ -10,6 +10,7 @@ test('FAST ignores double presses and cancels a pending Done on layer, focus or 
   const socket = Object.assign(new EventEmitter(), {readyState: 'open', setEncoding: noop, destroy: noop, write: noop});
   const calls = [], pending = [];
   const id = 'a'.repeat(32);
+  let current = id;
   const done = 'devin.webapp.SessionToggleDone';
   let focus, now = 10000;
   t.mock.method(Date, 'now', () => now);
@@ -27,7 +28,7 @@ test('FAST ignores double presses and cancels a pending Done on layer, focus or 
     if (name === 'vscode') return vscode;
     if (name === 'node:net') return {createConnection: () => socket};
     if (name === 'node:child_process') return {execFile(file, argv, opts, cb) {
-      if (argv[0] === '--current') return pending.push(() => cb(null, {stdout: id}));
+      if (argv[0] === '--current') return pending.push(() => cb(null, {stdout: current}));
       cb(null, {stdout: JSON.stringify(file.endsWith('/bots')
         ? {bots: false, session: '/sessions/' + id} : [{id, title: 'Chat'}])});
     }};
@@ -73,4 +74,12 @@ test('FAST ignores double presses and cancels a pending Done on layer, focus or 
   await flush();
   assert.equal(pending.length, 0);
   assert.deepEqual(calls, [[done]]);
+  now += 1501;
+  current = 'none';
+  press();
+  await flush();
+  assert.equal(pending.length, 1);
+  pending.shift()();
+  await flush();
+  assert.deepEqual(calls, [[done], [done]]);
 });

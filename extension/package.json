@@ -3,7 +3,7 @@
   "displayName": "Devin Micro",
   "description": "Switch between recent Cloud chats or Local sessions using the Codex Micro.",
   "publisher": "local-micro",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "engines": { "vscode": "^1.92.0" },
   "main": "./extension.js",
