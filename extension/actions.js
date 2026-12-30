@@ -80,6 +80,14 @@ async function dispatch(api, event, {bindings = {}, preview, focused, composer, 
     return composer(action);
   }
   if (['tab', 'shiftTab', 'enter'].includes(action)) {
+    if (action === 'enter') {
+      log(`${preview ? 'Preview' : 'Dispatch'}: Stop and send while recording, otherwise Enter`);
+      if (preview) return;
+      if (!composer) throw new Error('No composer helper available for Enter.');
+      // Only a positive idle result authorizes Return. Errors, a busy helper,
+      // and even an unacknowledged AX press must never trigger a second action.
+      if (await composer('enter') !== 'Enter') return;
+    }
     log(`${preview ? 'Preview' : 'Dispatch'}: keyboard ${action}`);
     if (preview) return;
     if (!keyboard) throw new Error(`No ${action} helper available.`);
