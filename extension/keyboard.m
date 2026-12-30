@@ -43,6 +43,22 @@ static const char *press(const char *action, long long timeMs, BOOL check) {
     return reverse ? "Shift+Tab" : enter ? "Enter" : "Tab";
 }
 
+static void movePointer(long long timeMs, double dx, double dy, BOOL check) {
+    double age = NSDate.date.timeIntervalSince1970 * 1000 - timeMs;
+    if (age < -10 || age > 120 || !isfinite(dx) || !isfinite(dy) || fabs(dx) > 45 || fabs(dy) > 45) return;
+    CGEventRef current = CGEventCreate(NULL);
+    if (!current) return;
+    CGPoint point = CGEventGetLocation(current);
+    CFRelease(current);
+    point.x += dx;
+    point.y += dy;
+    CGEventRef move = CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, point, kCGMouseButtonLeft);
+    if (!move) return;
+    if (check) puts("Mouse move");
+    else CGEventPost(kCGHIDEventTap, move);
+    CFRelease(move);
+}
+
 int main(int argc, char **argv) {
     BOOL check = argc == 2 && !strcmp(argv[1], "--check");
     BOOL dryRun = argc == 2 && !strcmp(argv[1], "--dry-run");
@@ -62,6 +78,12 @@ int main(int argc, char **argv) {
     long long timeMs;
     while (fgets(line, sizeof(line), stdin)) {
         @autoreleasepool {
+            double dx, dy;
+            if (sscanf(line, "%lld %15s %lf %lf %c", &timeMs, action, &dx, &dy, &extra) == 4 &&
+                !strcmp(action, "move")) {
+                movePointer(timeMs, dx, dy, dryRun);
+                continue;
+            }
             if (sscanf(line, "%lld %15s %c", &timeMs, action, &extra) != 2) return 2;
             puts(press(action, timeMs, dryRun));
             fflush(stdout);

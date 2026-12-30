@@ -67,6 +67,84 @@ static CGRect viewport(id list, id window) {
     return CGRectZero;
 }
 
+static NSString *normalizedLabel(id value) {
+    if (![value isKindOfClass:NSString.class]) return @"";
+    NSCharacterSet *trim = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n.…"];
+    return [[value stringByTrimmingCharactersInSet:trim] lowercaseString];
+}
+
+static NSString *labelState(NSString *label) {
+    if ([label hasPrefix:@"action required:"] ||
+        [@[@"action required", @"waiting for approval", @"waiting for mcp authentication",
+           @"approve session", @"approve sessions", @"approve skill", @"approve workflow",
+           @"review pr", @"blocked", @"needs you", @"waiting for response",
+           @"devin is awaiting your response", @"awaiting instructions",
+           @"waiting for your input", @"waiting for input", @"waiting for user input",
+           @"waiting for your response", @"waiting for your approval", @"requires input", @"needs input",
+           @"devin is awaiting instructions", @"devin needs your attention",
+           @"devin is waiting for your input", @"devin is waiting for your input to proceed",
+           @"devin has stopped and is waiting for your input"] containsObject:label])
+        return @"waiting";
+    if ([@[@"error", @"failed", @"devin encountered an error", @"environment crashed",
+           @"crashed"] containsObject:label])
+        return @"error";
+    if ([label isEqual:@"pr is ready"] || [label isEqual:@"stack is ready"])
+        return @"review";
+    // Waiting on CI, a machine or another agent is still work in progress.
+    if ([label isEqual:@"working"] || [label isEqual:@"thinking"] || [label isEqual:@"waiting"] ||
+        ([label hasPrefix:@"working (~"] && [label hasSuffix:@" left)"]) ||
+        [label hasPrefix:@"waiting for "] || [label hasPrefix:@"devin is waiting for "])
+        return @"working";
+    if ([@[@"finished", @"finished working", @"unread", @"unread update",
+           @"unread messages"] containsObject:label])
+        return @"unread";
+    return nil;
+}
+
+static void collectStates(NSArray *children, id link, NSString *title, NSMutableSet *states, int depth) {
+    for (id item in children) {
+        if ([item isEqual:link]) continue;
+        NSString *role = attr(item, @"AXRole");
+        BOOL badge = [role isEqual:@"AXLink"] || [role isEqual:@"AXPopUpButton"];
+        BOOL group = [role isEqual:@"AXGroup"];
+        BOOL text = [role isEqual:@"AXStaticText"];
+        if (!badge && !text && !group && ![role isEqual:@"AXImage"] && ![role isEqual:@"AXButton"]) continue;
+        if (group) {
+            NSArray *classes = attr(item, @"AXDOMClassList");
+            if ([classes containsObject:@"group/button"] || [classes containsObject:@"opacity-0"] ||
+                [classes containsObject:@"grid-rows-[0fr]"]) continue;
+        }
+        NSString *label = text ? normalizedLabel(attr(item, @"AXValue")) : nil;
+        if (!label.length) label = normalizedLabel(attr(item, @"AXDescription"));
+        if (!label.length) label = normalizedLabel(attr(item, @"AXTitle"));
+        if (label.length && ![label isEqual:title]) {
+            NSString *state = labelState(label);
+            if (state) [states addObject:state];
+            if (badge && [label containsString:@"open pull request"] && ![label containsString:@"draft"] &&
+                hasClass(item, @"text-green")) [states addObject:@"review"];
+        }
+        // A badge can have a separate action tooltip alongside its visible label.
+        if (!text) {
+            NSString *help = normalizedLabel(attr(item, @"AXHelp"));
+            NSString *state = help.length && ![help isEqual:title] ? labelState(help) : nil;
+            if (state) [states addObject:state];
+        }
+        if (group && depth > 0)
+            collectStates(attr(item, @"AXChildren"), link, title, states, depth-1);
+    }
+}
+
+static NSString *sidebarState(NSArray *children, id link) {
+    NSMutableSet *states = [NSMutableSet set];
+    NSString *title = normalizedLabel(attr(link, @"AXDescription"));
+    if (!title.length) title = normalizedLabel(attr(link, @"AXTitle"));
+    collectStates(children, link, title, states, 2);
+    // A request for the user takes precedence regardless of badge order.
+    for (NSString *state in @[@"waiting", @"error", @"review", @"working", @"unread"])
+        if ([states containsObject:state]) return state;
+    return @"assigned";
+}
+
 static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
     if (rows.count >= 6 || depth > 24) return;
     if (hasClass(node, @"opacity-0") || hasClass(node, @"grid-rows-[0fr]")) return;
@@ -78,6 +156,8 @@ static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
             NSString *path = [attr(child, @"AXURL") path];
             if (![path hasPrefix:@"/sessions/"] || !CGRectIntersectsRect(clip, bounds(child))) return;
             [rows addObject:@{@"id": [path substringFromIndex:10],
+                              @"selected": @([attr(child, @"AXARIACurrent") isEqual:@"page"] || hasClass(child, @"active")),
+                              @"state": sidebarState(children, child),
                               @"title": attr(child, @"AXDescription") ?: @"Untitled"}];
             return;
         }
@@ -102,8 +182,9 @@ int main(void) {
         NSMutableArray *rows = [NSMutableArray array];
         collect(viewport(list, window), list, rows, 0);
         if (![window isEqual:attr(app, @"AXFocusedWindow")]) return 4;
-        NSData *data = [NSJSONSerialization dataWithJSONObject:rows options:0 error:nil];
+        NSData *data = [NSJSONSerialization dataWithJSONObject:rows options:0 error:NULL];
         if (!data) return 5;
         fwrite(data.bytes, 1, data.length, stdout);
+        return 0;
     }
 }
