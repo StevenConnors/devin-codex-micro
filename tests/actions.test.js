@@ -70,6 +70,34 @@ test('only approved actions, no workspace commands or background submits', async
   assert.deepEqual(calls, [['devinMicro.slots']]);
 });
 
+test('FAST only marks the focused Cloud session done with a matching current Recent link', async () => {
+  const {send, calls} = harness();
+  const fast = {...key('ACT06'), source: 'cloud'};
+  const session = 'a'.repeat(32);
+  const options = {
+    device: 'Bluetooth Low Energy', readView: async () => ({bots: false, session}),
+    currentRecent: async () => session, stillActive: () => true,
+    composer: assert.fail, keyboard: assert.fail
+  };
+  for (const override of [{focused: false}, {preview: true}, {bindings: {ACT06: 'off'}},
+    {device: 'simulated'}, {device: 'offline'}]) {
+    await send(fast, {...options, ...override, readView: assert.fail});
+  }
+  for (const view of [{bots: true, session}, {bots: false}, {session: 'acp/devin-cli/local'}]) {
+    await send(fast, {...options, readView: async () => view});
+  }
+  await send(fast, {...options, currentRecent: async () => 'b'.repeat(32)});
+  await send(fast, {...options, currentRecent: async () => null});
+  await send(fast, {...options, stillActive: () => false});
+  await send({...fast, key: 'ENC_CW'}, {...options, bindings: {ENC_CW: 'done'}});
+  assert.deepEqual(calls, []);
+  await send(fast, options);
+  assert.deepEqual(calls, [['devin.webapp.SessionToggleDone']]);
+  const missing = harness(true, ['devin.webapp.SessionStopDevin']);
+  await assert.rejects(missing.send(fast, options), /No done/);
+  assert.deepEqual(missing.calls, []);
+});
+
 test('default control map and signed-out search fallback', async () => {
   const {send, calls} = harness();
   for (const control of ['ACT06','ACT09','ACT10','LEFT','RIGHT','UP','DOWN','ENC_CLK']) {

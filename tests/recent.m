@@ -28,6 +28,24 @@ static void checkState(NSString *title, NSArray *badges, NSString *expected) {
 
 int main(void) {
     @autoreleasepool {
+        CGRect clip = CGRectMake(0, 0, 200, 100);
+        id active = @{@"AXRole": @"AXLink", @"AXDOMClassList": @[@"inset-0"],
+                      @"AXPosition": CFBridgingRelease(AXValueCreate(kAXValueCGPointType, &clip.origin)),
+                      @"AXSize": CFBridgingRelease(AXValueCreate(kAXValueCGSizeType, &clip.size)),
+                      @"AXARIACurrent": @"page", @"AXURL": [NSURL URLWithString:@"https://example.org/sessions/abc"]};
+        id row = @{@"AXDOMClassList": @[@"group/button"], @"AXChildren": @[active]};
+        id hidden = @{@"AXDOMClassList": @[@"grid-rows-[0fr]"], @"AXChildren": @[row]};
+        id inactive = @{@"AXDOMClassList": @[@"group/button"], @"AXChildren":
+                            @[@{@"AXRole": @"AXLink", @"AXDOMClassList": @[@"inset-0", @"active"]}]};
+        NSMutableDictionary *other = [active mutableCopy];
+        other[@"AXURL"] = [NSURL URLWithString:@"https://example.org/sessions/def"];
+        id conflict = @{@"AXDOMClassList": @[@"group/button"], @"AXChildren": @[active, other]};
+        assert(!currentSession(@{@"AXChildren": (@[inactive, hidden, active])}, clip));
+        assert(!currentSession(conflict, clip));
+        assert(!currentSession(row, CGRectOffset(clip, 0, 200)));
+        assert([currentSession(@{@"AXChildren": (@[row, row])}, clip) isEqual:@"abc"]);
+        NSArray *links = @[inactive, inactive, inactive, inactive, inactive, inactive, row];
+        assert([currentSession(@{@"AXChildren": links}, clip) isEqual:@"abc"]);
         id pr = @{@"AXRole": @"AXLink", @"AXDOMClassList": @[@"text-green"],
                   @"AXDescription": @"Open pull request #42"};
         id draft = @{@"AXRole": @"AXPopUpButton", @"AXDOMClassList": @[@"text-green"],
