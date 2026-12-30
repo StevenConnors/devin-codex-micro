@@ -156,6 +156,7 @@ static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
             NSString *path = [attr(child, @"AXURL") path];
             if (![path hasPrefix:@"/sessions/"] || !CGRectIntersectsRect(clip, bounds(child))) return;
             [rows addObject:@{@"id": [path substringFromIndex:10],
+                              @"selected": @([attr(child, @"AXARIACurrent") isEqual:@"page"] || hasClass(child, @"active")),
                               @"state": sidebarState(children, child),
                               @"title": attr(child, @"AXDescription") ?: @"Untitled"}];
             return;

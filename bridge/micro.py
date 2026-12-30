@@ -412,17 +412,21 @@ class Server:
             if conn is not self.editors[-1] or data.get('generation', self.generation) != self.generation:
                 return
             board = self.sidebar
-            previous = board.slots, self.sidebar_status
+            previous = board.slots, board.selected, self.sidebar_status
             selected = board.slots[board.selected]['id'] if board.selected is not None else None
             try:
-                board.slots = sidebar_slots(data.get('rows'))
+                rows = data.get('rows')
+                board.slots = sidebar_slots(rows)
+                current = [row['id'] for row in rows if row.get('selected') is True]
+                if len(current) == 1:
+                    selected = current[0]
                 self.sidebar_status = 'ready'
             except ValueError:
                 board.slots = [None] * 6
                 self.sidebar_status = 'unavailable'
             board.selected = next((i for i, s in enumerate(board.slots) if s and s['id'] == selected), None)
             key = data.get('key')
-            if not key and previous == (board.slots, self.sidebar_status):
+            if not key and previous == (board.slots, board.selected, self.sidebar_status):
                 return
             if (self.devin_active and data.get('generation') == self.generation and
                     key in AGENTS + ('ENC_CW', 'ENC_CC') and any(board.slots)):

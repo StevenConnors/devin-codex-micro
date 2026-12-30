@@ -141,3 +141,18 @@ class CloudTest(unittest.TestCase):
                         server.receive_pad(event)
                     send.assert_called_once_with(editor, dict(type='key', key=key, **({'source':source} if source == 'cloud' or key != 'ACT12' else {})))
                     self.assertEqual(server.active.selected, 1)
+
+    def test_mouse_selection_updates_pulse_without_reordering(self):
+        server = micro.Server(False)
+        self.addCleanup(server.sel.close)
+        editor = object()
+        rows = [dict(id=f'{i:032x}', title='Chat', state='waiting') for i in range(2)]
+        with patch.object(server, 'send'):
+            server.process(editor, dict(op='subscribe', focused=True, source='cloud', sidebar=True))
+            for index in (1, 0):
+                for i, row in enumerate(rows):
+                    row['selected'] = i == index
+                server.process(editor, dict(op='recent', rows=rows))
+                self.assertEqual(server.sidebar.selected, index)
+                light = server.lights()['p'][index]
+                self.assertEqual((light['c'], light['e']), (0xFF6D00, 4))

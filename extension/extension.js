@@ -34,7 +34,7 @@ function activate(context) {
       rows = result.map(row => {
         const id = decodeURIComponent(row.id);
         if (!/^(?:[0-9a-f]{32}|acp\/devin-cli\/[a-zA-Z0-9_-]{1,128})$/.test(id)) throw Error('Unsupported session');
-        return {id, state: row.state, title: Array.from(row.title).slice(0, 72).join('')};
+        return {id, state: row.state, selected: row.selected === true, title: Array.from(row.title).slice(0, 72).join('')};
       });
     } catch (err) {
       log(`Recent lookup failed (${err.code || 'invalid row'}).`);
