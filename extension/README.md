@@ -1,18 +1,36 @@
 # Devin Micro
 
-Local Codex Micro controller for Devin Desktop. Install the included Python bridge
-on the Mac running this extension. Use **Devin Micro: Show Agent Keys** to check
-the connection and **Devin Micro: Show Connection Log** to review action dispatch.
-Enable `devinMicro.preview` in User Settings to inspect commands without executing
-them. Requires an active Devin Desktop window for action keys. Session routes and
-composer commands are internal and may change between builds.
+Devin Micro 0.8.0 connects a Codex Micro to Devin Desktop on macOS. Run the
+matching Python bridge from the [repository](https://github.com/StevenConnors/devin-codex-micro#setup)
+on this Mac. The VSIX contains the Desktop extension and native helpers.
+Session routes and composer commands are internal and may change between builds.
+
+## Layer 2 and pointer control
+
+Keep layer 1 for Codex. Tap the bottom-left touch sensor to select **layer 2**
+for Devin. Hover over **Micro** in the status bar to see the layer and connection.
+The bridge pauses physical controls and key-light updates on other or unknown layers.
+
+On firmware 0.7.0, layer 2 may start blank. The bridge does not program the
+keymap. Over USB, save the same vendor key and dial assignments as layer 1
+and set the stick to `VENDOR`. The saved rainbow underglow runs independently of the
+six session lights. See the [layer 2 assignments](https://github.com/StevenConnors/devin-codex-micro#3-configure-layer-2-and-connect-the-micro).
+
+Set `devinMicro.preview` to `true` in User Settings and run **Devin Micro: Show
+Connection Log** to inspect commands. Turn preview off to enable actions and
+pointer motion. Focus Devin for the dial and action keys. **The stick moves
+the macOS pointer even with another app in front.** Push farther for more speed
+and release to stop. Pointer movement requires Accessibility access.
 
 ## Agent Keys in Agents view (macOS)
 
 With the white dial on the left, the top pair maps to 1–2 and the four below
 to 3–6, each left to right. In Cloud mode the extension reads the visible
-**Recent** rows on focus, Agent Key press or when opening the key list. Expanded children count in
-place. Collapsed children, Automations and Participated do not count. Scroll
+**Recent** rows on focus, Agent Key press or when opening the key list. It also
+refreshes every five seconds while focused on layer 2. A green open pull request
+badge lights the corresponding key green. Draft PRs do not trigger this indicator.
+Expanded children count in place. Collapsed children, Automations and
+Participated do not count. Scroll
 or expand the sidebar to change the mapping. Use **Devin Micro: Show Agent Keys** to see the list.
 If the list is hidden or a key has no corresponding row, it won't open a
 substitute chat. Requires macOS Accessibility access and English Desktop UI.
@@ -33,8 +51,10 @@ these controls. Preview mode logs the action without posting keyboard events.
 In a focused Agents chat, tap MIC to record. Tap MIC again to stop and edit,
 then press CODEX with the composer focused. To restore the old Cloud send
 button instead of Return, set `devinMicro.bindings` to `{"ACT12":"send"}`.
-Devin needs Accessibility access and microphone access. Run `npm run
-vscode:prepublish` to build the native helpers. With Devin focused, `./keyboard --check` checks permissions and focus once,
+Devin needs Accessibility access and microphone access.
+
+From the repository's `extension` directory, run `npm run vscode:prepublish`
+to build the native helpers. With Devin focused, `./keyboard --check` checks permissions and focus once,
 without reading stdin or posting events. Use `./keyboard --dry-run` for a stream
 of timestamped actions without posting keys. `./composer voice --check` checks
 voice readiness without recording.
