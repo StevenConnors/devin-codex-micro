@@ -1,5 +1,7 @@
 'use strict';
 
+const {isBotPath, togglePath} = require('./bots.js');
+
 const defaults = {
   ENC_CW: 'tab', ENC_CC: 'shiftTab', ENC_CLK: 'slots', ENC_HOLD: 'settings',
   ACT06: 'mode', ACT07: 'approve', ACT08: 'decline',
@@ -8,12 +10,12 @@ const defaults = {
 };
 
 const cloudDefaults = {
-  ...defaults, ACT09: 'fork',
+  ...defaults, ACT09: 'toggleBots',
   LEFT: 'back', RIGHT: 'forward', UP: 'plan', DOWN: 'sidebar'
 };
 
 const commands = {
-  tab: [], shiftTab: [], enter: [],
+  tab: [], shiftTab: [], enter: [], toggleBots: [],
   back: ['devin.desktopShell.goBack'], forward: ['devin.desktopShell.goForward'],
   sidebar: ['devin.desktopShell.toggleSidebar'], settings: ['workbench.action.openSettings'],
   plan: ['devin.webapp.TogglePlanMode', 'devin.webapp.ToggleAgentAskMode'],
@@ -31,7 +33,8 @@ const commands = {
   slots: ['devinMicro.slots']
 };
 
-async function dispatch(api, event, {bindings = {}, preview, focused, composer, keyboard, device}, log) {
+async function dispatch(api, event, {bindings = {}, preview, focused, composer, keyboard, device,
+  readView, selectedSession, stillActive}, log) {
 
   const run = async (id, ...args) => {
     log(`${preview ? 'Preview' : 'Dispatch'}: ${id}`);
@@ -44,8 +47,12 @@ async function dispatch(api, event, {bindings = {}, preview, focused, composer, 
   };
   const cloud = event.source === 'cloud';
   if (event.type === 'slot') {
-    const available = new Set(await api.getCommands(true));
     if (!Number.isInteger(event.index) || event.index < 0 || event.index >= 6) return;
+    if (cloud && isBotPath(event.id)) {
+      if (!preview && stillActive && !stillActive()) return;
+      return run('devin.desktopShell.navigate', event.id);
+    }
+    const available = new Set(await api.getCommands(true));
     if (cloud && typeof event.id === 'string' && event.id.startsWith('acp/devin-cli/')) {
       event = {...event, id: event.id.slice('acp/devin-cli/'.length)};
     } else if (cloud) {
@@ -71,6 +78,13 @@ async function dispatch(api, event, {bindings = {}, preview, focused, composer, 
   const action = bindings[event.key] ?? (cloud ? cloudDefaults : defaults)[event.key];
   if (!Object.hasOwn(commands, action)) return;
   if (!focused && !preview) return log(`Ignored ${action}: Desktop is not focused.`);
+  if (action === 'toggleBots') {
+    if (!cloud || !readView) return;
+    if (preview) return log('Preview: toggleBots');
+    const view = await readView();
+    if (!view || (stillActive && !stillActive())) return;
+    return run('devin.desktopShell.navigate', togglePath(view, selectedSession));
+  }
   if (action === 'approve' || action === 'decline') {
     if (event.key !== (action === 'approve' ? 'ACT07' : 'ACT08')) return;
     if (preview) return log(`Preview: request ${action}`);

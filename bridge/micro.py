@@ -26,7 +26,7 @@ EVENTS = {
     "SessionEnd": None,
 }
 COLORS = {"assigned": 0xFFFFFF, "idle": 0x756F93, "working": 0x277BFF, "waiting": 0xFF9900,
-          "review": 0x28BC78, "stopped": 0x28BC78, "tool-error": 0xE03845}
+          "review": 0x28BC78, "stopped": 0x28BC78, "tool-error": 0xE03845, "bot": 0xA855F7}
 CONTROLS = ("ACT06", "ACT07", "ACT08", "ACT09", "ACT10", "ACT11", "ACT12",
             "ENC_CLK", "ENC_CW", "ENC_CC")
 DIRECTIONS = ("RIGHT", "DOWN", "LEFT", "UP")
@@ -42,7 +42,7 @@ def led_message(slots, selected=None):
     for i, slot in enumerate(slots):
         state = slot["state"] if slot else None
         entries.append(dict(id=i, c=COLORS.get(state, 0), b=0.75 if state else 0,
-                            e=4 if state == "waiting" or (state == 'assigned' and i == selected) else 1, s=0.45, sk=0, sa=0))
+                            e=4 if state == "waiting" or (state in ('assigned', 'bot') and i == selected) else 1, s=0.45, sk=0, sa=0))
     return hid.notification("v.oai.thstatus", entries)
 
 
@@ -190,6 +190,8 @@ class Server:
         self.sidebar_clients = set()
         self.keyboard_clients = set()
         self.sidebar = Board()
+        self.bots = Board()
+        self.sidebar_view = self.sidebar
         self.sidebar_status = "loading"
         self.dial_down = None
         self.sel = selectors.DefaultSelector()
@@ -211,7 +213,7 @@ class Server:
 
     def for_editor(self, editor):
         if editor in self.sidebar_clients:
-            return self.sidebar
+            return self.sidebar_view
         return self.remote if editor in self.cloud_clients else self.board
 
     @property
@@ -316,7 +318,7 @@ class Server:
     def snapshot(self, editor=None):
         board = self.active if editor is None else self.for_editor(editor)
         cloud = board is not self.board
-        status = self.sidebar_status if board is self.sidebar else self.feed.status
+        status = self.sidebar_status if board is self.sidebar_view else self.feed.status
         return dict(type='state', slots=board.slots, device=self.status,
                     layer=self.gate.layer, devinActive=self.devin_active, generation=self.generation,
                     source='cloud' if cloud else 'local', selected=board.selected,
@@ -347,7 +349,7 @@ class Server:
             if editor in self.keyboard_clients and key in ('ENC_CW', 'ENC_CC'):
                 self.send(editor, dict(type='key', key=key, source='local' if board is self.board else 'cloud'))
                 return
-            if board is self.sidebar and key in AGENTS + ('ENC_CW', 'ENC_CC'):
+            if board is self.sidebar_view and key in AGENTS + ('ENC_CW', 'ENC_CC'):
                 self.send(editor, {'type': 'recent', 'key': key, 'generation': self.generation})
                 return
             action = board.action(key)
@@ -391,11 +393,12 @@ class Server:
         if op == 'recent' and conn in self.sidebar_clients:
             if conn is not self.editors[-1]:
                 return
-            board = self.sidebar
-            previous = board.slots, self.sidebar_status
+            bots = data.get('bots') is True
+            previous = self.sidebar_view.slots, self.sidebar_status
+            board = self.sidebar_view = self.bots if bots else self.sidebar
             selected = board.slots[board.selected]['id'] if board.selected is not None else None
             try:
-                board.slots = sidebar_slots(data.get('rows'))
+                board.slots = sidebar_slots(data.get('rows'), bots)
                 self.sidebar_status = 'ready'
             except ValueError:
                 board.slots = [None] * 6

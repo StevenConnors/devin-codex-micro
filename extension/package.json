@@ -8,9 +8,9 @@
   "engines": { "vscode": "^1.92.0" },
   "main": "./extension.js",
   "scripts": {
-    "vscode:prepublish": "clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices composer.m -o composer && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics recent.m -o recent && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics keyboard.m -o keyboard"
+    "vscode:prepublish": "clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices composer.m -o composer && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics recent.m -o recent && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices bots.m -o bots && clang -O2 -Wall -fobjc-arc -framework Cocoa -framework ApplicationServices -framework CoreGraphics keyboard.m -o keyboard"
   },
-  "files": ["keyboard", "recent", "composer", "extension.js", "actions.js", "README.md"],
+  "files": ["keyboard", "recent", "composer", "bots", "bots.js", "extension.js", "actions.js", "README.md"],
   "extensionKind": ["ui"],
   "activationEvents": ["onStartupFinished"],
   "contributes": {
@@ -24,7 +24,7 @@
         "devinMicro.source": {
           "type": "string", "scope": "application", "default": "cloud",
           "enum": ["cloud", "local"],
-          "description": "Follow the first six visible rows in Agents → Recent (including expanded children), or Devin Local hook slots."
+          "description": "Follow Agents → Recent and the first six sidebar bots in Cloud mode, or Devin Local hook slots."
         },
         "devinMicro.bindings": {
           "type": "object",
@@ -33,7 +33,7 @@
           "default": {},
           "additionalProperties": {
             "type": "string",
-            "enum": ["next", "previous", "new", "search", "focus", "submit", "cancel", "voice", "mode", "slots", "settings", "plan", "back", "forward", "sidebar", "fork", "approve", "decline", "send", "tab", "shiftTab", "enter", "off"]
+            "enum": ["next", "previous", "new", "search", "focus", "submit", "cancel", "voice", "mode", "slots", "settings", "plan", "back", "forward", "sidebar", "fork", "toggleBots", "approve", "decline", "send", "tab", "shiftTab", "enter", "off"]
           }
         },
         "devinMicro.preview": {

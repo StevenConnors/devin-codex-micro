@@ -7,19 +7,22 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 
 
-def sidebar_slots(rows):
+def sidebar_slots(rows, bots=False):
     if not isinstance(rows, list) or len(rows) > 6:
         raise ValueError('Unexpected Recent rows')
+    pattern = r'/bots/(?:chats/)?[a-zA-Z0-9_-]{1,128}' if bots else r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})'
     slots = []
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get('title'), str):
             raise ValueError('Invalid Recent row')
         sid = row.get('id')
-        if not isinstance(sid, str) or not re.fullmatch(r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})', sid):
-            raise ValueError('Unsupported Recent session')
+        if not isinstance(sid, str) or not re.fullmatch(pattern, sid):
+            raise ValueError('Unsupported sidebar row')
         title = ' '.join(row['title'].split())[:72] or 'Untitled'
         state = row.get('state')
-        if state not in ('review', 'working', 'waiting'):
+        if bots:
+            state = 'bot'
+        elif state not in ('review', 'working', 'waiting'):
             state = 'assigned'
         slots.append(dict(id=sid, title=title, source='cloud', state=state))
     return slots + [None] * (6 - len(slots))

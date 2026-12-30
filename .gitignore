@@ -7,5 +7,6 @@ node_modules/
 /extension/composer
 /extension/keyboard
 /extension/recent
+/extension/bots
 /tests/decision-test
 /micro-validation.txt
