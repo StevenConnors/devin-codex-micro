@@ -33,6 +33,8 @@ int main(void) {
         id draft = @{@"AXRole": @"AXPopUpButton", @"AXDOMClassList": @[@"text-green"],
                      @"AXDescription": @"Open pull request #42 (draft)"};
         checkState(@"Chat", @[pr, text(@"Working")], @"review");
+        checkState(@"Chat", @[text(@"Finished"), pr], @"review");
+        checkState(@"Chat", @[text(@"Finished"), draft], @"unread");
         checkState(@"Chat", @[draft], @"assigned");
         NSMutableDictionary *review = [pr mutableCopy];
         [review setObject:@"Action required: Review PR" forKey:@"AXHelp"];

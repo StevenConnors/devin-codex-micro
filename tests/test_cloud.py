@@ -33,7 +33,7 @@ class CloudTest(unittest.TestCase):
         for selected in [None, *range(6)]:
             lights = micro.led_message(slots, selected)['p']
             self.assertEqual([p['c'] for p in lights],
-                             [0x00FF4C, 0x304FFE, 0xFF6D00, 0xFFFFFF, 0x00FF4C, 0xFF0033])
+                             [0x00FF4C, 0x304FFE, 0xFF6D00, 0xFFFFFF, 0xFFFFFF, 0xFF0033])
             self.assertEqual([p['e'] for p in lights], [4 if i == selected else 1 for i in range(6)])
         rows[0].pop('state')
         rows[1]['state'] = 'unexpected'

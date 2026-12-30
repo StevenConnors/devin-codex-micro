@@ -27,10 +27,10 @@ EVENTS = {
 }
 # Agent emitters in https://learn.chatgpt.com/docs/features/codex-micro
 COLORS = {
-    "assigned": 0xFFFFFF, "idle": 0xFFFFFF,
+    "assigned": 0xFFFFFF, "idle": 0xFFFFFF, "unread": 0xFFFFFF, "stopped": 0xFFFFFF,
     "working": 0x304FFE,
     "waiting": 0xFF6D00,
-    "unread": 0x00FF4C, "review": 0x00FF4C, "stopped": 0x00FF4C,
+    "review": 0x00FF4C,
     "error": 0xFF0033, "tool-error": 0xFF0033,
     "bot": 0xA855F7,
 }

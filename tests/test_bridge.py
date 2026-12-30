@@ -163,7 +163,7 @@ class PipelineTest(unittest.TestCase):
         for name, state, color in [
             ("SessionStart", "idle", 0xFFFFFF), ("UserPromptSubmit", "working", 0x304FFE),
             ("PermissionRequest", "waiting", 0xFF6D00), ("PreToolUse", "working", 0x304FFE),
-            ("PostToolUse", "tool-error", 0xFF0033), ("Stop", "stopped", 0x00FF4C)
+            ("PostToolUse", "tool-error", 0xFF0033), ("Stop", "stopped", 0xFFFFFF)
         ]:
             data = dict(event(name), prompt="private", tool_response={"success": False})
             self.assertEqual(self.cli("hook", data=data), b"")

@@ -28,9 +28,9 @@ With the white dial on the left, the top pair maps to 1–2 and the four below
 to 3–6, each left to right. In Cloud mode the extension reads the visible
 **Recent** rows on focus, Agent Key press or when opening the key list. It also
 refreshes every five seconds while focused on layer 2. Orange means your input
-is needed and takes priority over a green open PR badge. Green also indicates
-completion, blue means working, red means error, white means idle or unknown,
-and empty keys are off. The selected key pulses.
+is needed and takes priority over a green open PR badge. Green is reserved
+for PR review. Finished and unread sessions return to white, like idle sessions.
+Blue means working, red means error, and empty keys are off. The selected key pulses.
 Expanded children count in place. Collapsed children, Automations and
 Participated do not count. Scroll
 or expand the sidebar to change the mapping. Use **Devin Micro: Show Agent Keys** to see the list.

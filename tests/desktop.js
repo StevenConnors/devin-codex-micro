@@ -32,7 +32,7 @@ exports.run = async () => {
     await waitFor(() => diagnostics().states?.filter(s => s === 'idle').length === 6, 'six slots');
     for (const [name, state, rgb] of [
       ['UserPromptSubmit', 'working', 0x304FFE], ['PermissionRequest', 'waiting', 0xFF6D00],
-      ['Stop', 'stopped', 0x00FF4C]
+      ['Stop', 'stopped', 0xFFFFFF]
     ]) {
       hook(name, ids[2]);
       await waitFor(() => diagnostics().states?.[2] === state, state);

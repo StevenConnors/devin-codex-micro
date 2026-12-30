@@ -98,15 +98,15 @@ On the Micro tested over USB with **firmware 0.7.0**, layer 2 started blank. If 
 
 For the moving rainbow rim, save **Rainbow** underglow on layer 2 with speed **0.55** and brightness **1**. The bridge only updates the six translucent keys.
 
-The key colors follow [Codex Micro](https://learn.chatgpt.com/docs/features/codex-micro). The selected key pulses in its status color. Desktop exposes only some statuses through Accessibility, so an unrecognized row stays white.
+The key colors follow [Codex Micro](https://learn.chatgpt.com/docs/features/codex-micro) except that green is reserved for PR review. The selected key pulses in its status color. Desktop exposes only some statuses through Accessibility, so an unrecognized row stays white.
 
 | Key | Desktop status |
 | --- | --- |
 | Orange (amber) | Needs your input or approval, even with a green PR badge |
 | Blue | Working |
-| Green | Completion signal or a green open, non-draft PR badge; not a CI guarantee |
+| Green | PR or PR stack ready for review, including a green open, non-draft PR badge; not a CI guarantee |
 | Red | Error |
-| White | Idle or assigned without a recognized status |
+| White | Idle, finished, unread or assigned without a recognized status |
 | Purple | Assigned bot |
 | Off | Unassigned |
 
@@ -165,11 +165,10 @@ This updates `~/.config/devin/config.json`, preserving other settings but reform
 
 | Local key light | Last reported event |
 | --- | --- |
-| White | Session started |
+| White | Session started or turn stopped |
 | Blue | Prompt submitted or tool running/succeeded |
 | Amber | Permission requested |
 | Red | Tool failed |
-| Green | Turn stopped, not necessarily successful |
 | Off | Unassigned or ended |
 
 ## Troubleshooting
