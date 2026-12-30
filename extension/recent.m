@@ -169,7 +169,36 @@ static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
     }
 }
 
-int main(void) {
+static void collectCurrent(id node, NSMutableArray *links, int depth) {
+    if (depth > 24 || hasClass(node, @"opacity-0") ||
+        hasClass(node, @"grid-rows-[0fr]")) return;
+    if (hasClass(node, @"group/button")) {
+        for (id child in attr(node, @"AXChildren")) {
+            if ([attr(child, @"AXRole") isEqual:@"AXLink"] && hasClass(child, @"inset-0") &&
+                [attr(child, @"AXARIACurrent") isEqual:@"page"]) [links addObject:child];
+        }
+        return;
+    }
+    for (id child in attr(node, @"AXChildren")) collectCurrent(child, links, depth+1);
+}
+
+static NSString *currentSession(id list, CGRect clip) {
+    NSMutableArray *links = [NSMutableArray array];
+    collectCurrent(list, links, 0);
+    // Desktop can expose a full-row link and a title link for the same chat.
+    NSString *path = nil;
+    BOOL visible = NO;
+    for (id link in links) {
+        NSString *candidate = [attr(link, @"AXURL") path];
+        if (![candidate hasPrefix:@"/sessions/"] || (path && ![candidate isEqual:path])) return nil;
+        path = candidate;
+        visible |= CGRectIntersectsRect(clip, bounds(link));
+        if (![attr(link, @"AXARIACurrent") isEqual:@"page"]) return nil;
+    }
+    return visible ? [path substringFromIndex:10] : nil;
+}
+
+int main(int argc, char **argv) {
     @autoreleasepool {
         NSRunningApplication *devin = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.exafunction.windsurf"].firstObject;
         if (![devin.bundleURL.lastPathComponent isEqual:@"Devin.app"] || !AXIsProcessTrusted()) return 1;
@@ -178,6 +207,12 @@ int main(void) {
         id window = attr(app, @"AXFocusedWindow");
         if (!window || [attr(window, @"AXMinimized") boolValue]) return 2;
         id list = recentList(window, NO, 0);
+        if (argc == 2 && !strcmp(argv[1], "--current")) {
+            NSString *session = list ? currentSession(list, viewport(list, window)) : nil;
+            if (session && devin.active && [window isEqual:attr(app, @"AXFocusedWindow")])
+                puts(session.UTF8String);
+            return 0;
+        }
         if (!list) return 3;
         NSMutableArray *rows = [NSMutableArray array];
         collect(viewport(list, window), list, rows, 0);

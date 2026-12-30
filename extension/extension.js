@@ -79,7 +79,8 @@ function activate(context) {
   const log = line => output.appendLine(line);
   function update(value) {
     const changed = value?.generation !== state?.generation;
-    if (changed || !value?.devinActive) {
+    if (changed || !value?.devinActive || value.source !== state?.source) {
+      inputEpoch++;
       pendingRows = undefined;
       lastTap = undefined;
       composerController?.abort();
@@ -158,14 +159,23 @@ function activate(context) {
     }
   }
   const cancelled = Symbol('cancelled');
+  let lastDone = 0, inputEpoch = 0;
   async function route(event) {
     try {
       const config = workspace.getConfiguration('devinMicro');
       const bindings = config.get('bindings', {});
-      const toggle = event.type === 'key' && event.source === 'cloud' &&
-        (bindings[event.key] ?? cloudDefaults[event.key]) === 'toggleBots';
-      if (event.type === 'slot' || toggle) composerController?.abort();
-      if (toggle) pendingRows = undefined;
+      const action = event.type === 'key' && event.source === 'cloud' &&
+        (bindings[event.key] ?? cloudDefaults[event.key]);
+      const toggle = action === 'toggleBots';
+      const done = event.key === 'ACT06' && action === 'done';
+      const start = Date.now();
+      if (done) {
+        if (state?.layer !== 2 || !window.state.focused || start - lastDone < 1500) return;
+        if (!config.get('preview', false)) lastDone = start;
+      }
+      const epoch = ++inputEpoch;
+      if (event.type === 'slot' || toggle || done) composerController?.abort();
+      if (toggle || done) pendingRows = undefined;
       if (event.source === 'cloud' && event.type === 'slot' && event.id && event.tap) {
         log(`${isBotPath(event.id) ? 'Bot' : 'Recent'} key ${event.index + 1}`);
         const now = Date.now();
@@ -182,6 +192,7 @@ function activate(context) {
       }
       const peer = socket, generation = state?.generation;
       const stillActive = () => !disposed && peer === socket && peer?.readyState === 'open' &&
+        (!done || (epoch === inputEpoch && state?.layer === 2 && Date.now() - start < 1000)) &&
         generation === state?.generation && state?.devinActive && (event.source ?? 'local') === state.source &&
         !workspace.getConfiguration('devinMicro').get('preview', false) &&
         ((event.type === 'slot' && !isBotPath(event.id)) || window.state.focused);
@@ -194,6 +205,10 @@ function activate(context) {
       };
       const result = await dispatch(guardedCommands, event, {
         bindings, preview: config.get('preview', false), selectedSession, stillActive,
+        currentRecent: async () => {
+          const {stdout} = await execFile(path.join(__dirname, 'recent'), ['--current'], {timeout: 1000});
+          return stdout.trim();
+        },
         readView: async () => {
           const view = await readView();
           if (stillActive() && view.session) selectedSession = view.session;
@@ -205,7 +220,7 @@ function activate(context) {
       if (event.type === 'slot' && event.source === 'cloud' && event.id && !isBotPath(event.id)) {
         selectedSession = event.id;
       }
-      if (toggle && result !== false) {
+      if ((toggle || done) && result !== false) {
         pendingRows = undefined;
         clearTimeout(refreshAfterToggle);
         refreshAfterToggle = setTimeout(() => { if (stillActive()) void recent(); }, 350);
@@ -264,6 +279,7 @@ function activate(context) {
               keyboard('move', event);
             }
           } else if (state?.source === 'cloud' && event.type === 'recent') {
+            inputEpoch++;
             composerController?.abort();
             if (state.devinActive && event.generation === state.generation) void recent(event.key, true, event.generation);
           } else if (state?.devinActive) {
@@ -290,6 +306,7 @@ function activate(context) {
     status, output, commands.registerCommand('devinMicro.slots', pick),
     commands.registerCommand('devinMicro.log', () => output.show()),
     workspace.onDidChangeConfiguration(e => {
+      if (e.affectsConfiguration('devinMicro')) inputEpoch++;
       if (e.affectsConfiguration('devinMicro.source') || e.affectsConfiguration('devinMicro.preview')) {
         pendingRows = undefined;
         composerController?.abort();
@@ -298,7 +315,7 @@ function activate(context) {
       }
     }),
     window.onDidChangeWindowState(({focused}) => {
-      if (!focused) { pendingRows = undefined; composerController?.abort(); stopKeyboard(); }
+      if (!focused) { inputEpoch++; pendingRows = undefined; composerController?.abort(); stopKeyboard(); }
       if (focused && socket?.readyState === 'open') {
         socket.write('{"op":"focus"}\n');
         if (state?.source === 'cloud') void recent();

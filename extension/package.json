@@ -3,7 +3,7 @@
   "displayName": "Devin Micro",
   "description": "Switch between recent Cloud chats or Local sessions using the Codex Micro.",
   "publisher": "local-micro",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "engines": { "vscode": "^1.92.0" },
   "main": "./extension.js",
@@ -33,7 +33,7 @@
           "default": {},
           "additionalProperties": {
             "type": "string",
-            "enum": ["next", "previous", "new", "search", "focus", "submit", "cancel", "voice", "mode", "slots", "settings", "plan", "back", "forward", "sidebar", "fork", "toggleBots", "approve", "decline", "send", "tab", "shiftTab", "enter", "off"]
+            "enum": ["next", "previous", "new", "search", "focus", "submit", "cancel", "voice", "mode", "done", "slots", "settings", "plan", "back", "forward", "sidebar", "fork", "toggleBots", "approve", "decline", "send", "tab", "shiftTab", "enter", "off"]
           }
         },
         "devinMicro.preview": {

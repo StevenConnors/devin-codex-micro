@@ -10,7 +10,7 @@ const defaults = {
 };
 
 const cloudDefaults = {
-  ...defaults, ACT09: 'toggleBots',
+  ...defaults, ACT06: 'done', ACT09: 'toggleBots',
   LEFT: 'back', RIGHT: 'forward', UP: 'plan', DOWN: 'sidebar'
 };
 
@@ -20,6 +20,7 @@ const commands = {
   sidebar: ['devin.desktopShell.toggleSidebar'], settings: ['workbench.action.openSettings'],
   plan: ['devin.webapp.TogglePlanMode', 'devin.webapp.ToggleAgentAskMode'],
   approve: [], decline: [],
+  done: ['devin.webapp.SessionToggleDone'],
   fork: ['devin.webapp.DuplicateSession'], send: ['devin.webapp.SendMessage'],
   next: ['devin.cascade.switchToNextSession', 'devin.webapp.SessionNavDown'],
   previous: ['devin.cascade.switchToPreviousSession', 'devin.webapp.SessionNavUp'],
@@ -34,7 +35,7 @@ const commands = {
 };
 
 async function dispatch(api, event, {bindings = {}, preview, focused, composer, keyboard, device,
-  readView, selectedSession, stillActive}, log) {
+  readView, currentRecent, selectedSession, stillActive}, log) {
 
   const run = async (id, ...args) => {
     log(`${preview ? 'Preview' : 'Dispatch'}: ${id}`);
@@ -78,6 +79,18 @@ async function dispatch(api, event, {bindings = {}, preview, focused, composer, 
   const action = bindings[event.key] ?? (cloud ? cloudDefaults : defaults)[event.key];
   if (!Object.hasOwn(commands, action)) return;
   if (!focused && !preview) return log(`Ignored ${action}: Desktop is not focused.`);
+  if (action === 'done') {
+    if (event.key !== 'ACT06' || !cloud || !['USB', 'Bluetooth Low Energy'].includes(device)) return;
+    if (preview) return log('Preview: mark session done');
+    const [id] = commands.done;
+    if (!(await api.getCommands(true)).includes(id)) throw Error('No done command available in this Desktop build.');
+    if (!stillActive()) return;
+    const view = await readView();
+    if (view.bots || !/^[0-9a-f]{32}$/.test(view.session) || !stillActive()) return;
+    // Desktop exposes a toggle. Never use the remembered session or a Done-folder link.
+    if (await currentRecent() !== view.session || !stillActive()) return;
+    return run(id);
+  }
   if (action === 'toggleBots') {
     if (!cloud || !readView) return;
     if (preview) return log('Preview: toggleBots');
