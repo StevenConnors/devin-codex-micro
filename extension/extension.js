@@ -17,11 +17,12 @@ function activate(context) {
   const subscribe = () => {
     if (socket?.readyState !== 'open') return;
     const source = workspace.getConfiguration('devinMicro').get('source', 'cloud');
-    socket.write(JSON.stringify({op: 'subscribe', focused: window.state.focused, source, sidebar: true, keyboard: true}) + '\n');
+    socket.write(JSON.stringify({op: 'subscribe', focused: window.state.focused, source, sidebar: true, keyboard: true,
+      pointer: !workspace.getConfiguration('devinMicro').get('preview', false)}) + '\n');
     if (source === 'cloud' && window.state.focused) void recent();
   };
   let pendingRows;
-  async function recent(key, notify = false) {
+  async function recent(key, notify = false, generation = state?.generation) {
     const peer = socket;
     if (peer?.readyState !== 'open') return;
     let rows = null;
@@ -33,20 +34,25 @@ function activate(context) {
       rows = result.map(row => {
         const id = decodeURIComponent(row.id);
         if (!/^(?:[0-9a-f]{32}|acp\/devin-cli\/[a-zA-Z0-9_-]{1,128})$/.test(id)) throw Error('Unsupported session');
-        return {id, title: Array.from(row.title).slice(0, 72).join('')};
+        return {id, state: row.state, title: Array.from(row.title).slice(0, 72).join('')};
       });
     } catch (err) {
       log(`Recent lookup failed (${err.code || 'invalid row'}).`);
     }
     if (socket !== peer || peer.readyState !== 'open' ||
         workspace.getConfiguration('devinMicro').get('source', 'cloud') !== 'cloud') return;
-    peer.write(JSON.stringify({op: 'recent', rows, key}) + '\n');
+    if (generation !== undefined && generation !== state?.generation) return;
+    peer.write(JSON.stringify({op: 'recent', rows, key, generation}) + '\n');
     if (!rows?.length) {
       if (notify) void window.showInformationMessage('Micro: Show the Recent list in the Agents sidebar.');
       return;
     }
     return rows;
   }
+  const refreshRows = setInterval(() => {
+    if (!disposed && !pendingRows && window.state.focused && state?.source === 'cloud' &&
+        state?.devinActive && socket?.readyState === 'open') void recent();
+  }, 5000);
   async function inspectCommands() {
     const names = (await commands.getCommands(true)).filter(id => id.startsWith('devin.webapp.')).sort().join(' ');
     if (names && capabilities !== names) {
@@ -56,9 +62,16 @@ function activate(context) {
   }
   const log = line => output.appendLine(line);
   function update(value) {
+    const changed = value?.generation !== state?.generation;
+    if (changed || !value?.devinActive) {
+      lastTap = undefined;
+      decisionController?.abort();
+      stopKeyboard();
+    }
     state = value;
+    if (changed && value?.devinActive && value.source === 'cloud' && window.state.focused) void recent();
     status.text = `$(keyboard) Micro  ${state ? `${state.slots.filter(Boolean).length}/6` : 'disconnected'}`;
-    status.tooltip = state ? `Codex Micro: ${state.device} · ${state.source} · ${state.feed}` : 'Start the Devin Micro bridge';
+    status.tooltip = state ? `Codex Micro: ${state.device} · layer ${state.layer ?? "unknown"} · ${state.devinActive ? "Devin" : "paused"} · ${state.source} · ${state.feed}` : 'Start the Devin Micro bridge';
     status.show();
   }
   let keyProcess;
@@ -67,8 +80,8 @@ function activate(context) {
     keyProcess = undefined;
     child?.kill();
   }
-  function keyboard(action) {
-    if (disposed || !window.state.focused || workspace.getConfiguration('devinMicro').get('preview', false)) return;
+  function keyboard(action, pointer) {
+    if (disposed || (!pointer && !window.state.focused) || workspace.getConfiguration('devinMicro').get('preview', false)) return;
     if (!keyProcess) {
       const child = require('node:child_process').spawn(path.join(__dirname, 'keyboard'), [], {
         stdio: ['pipe', 'pipe', 'ignore']
@@ -87,7 +100,10 @@ function activate(context) {
         if (line.includes('Accessibility')) window.setStatusBarMessage(`Micro: ${line}`, 4000);
       });
     }
-    keyProcess.stdin.write(`${Date.now()} ${action}\n`);
+    if (pointer) {
+      if (!keyProcess.stdin.writableNeedDrain)
+        keyProcess.stdin.write(`${pointer.timestamp} move ${pointer.dx} ${pointer.dy}\n`);
+    } else keyProcess.stdin.write(`${Date.now()} ${action}\n`);
   }
   let pressing = false, lastDecision = 0, decisionController;
   async function composer(action) {
@@ -170,7 +186,7 @@ function activate(context) {
     let buffer = '';
     peer.setEncoding('utf8');
     peer.on('connect', () => {
-      log('Bridge connected (0.6.0)');
+      log('Bridge connected (0.7.0)');
       subscribe();
       void inspectCommands();
     });
@@ -182,10 +198,16 @@ function activate(context) {
           const event = JSON.parse(buffer.slice(0, end));
           if (event.type === 'state' && Array.isArray(event.slots) && event.slots.length === 6) {
             update(event);
+          } else if (event.type === 'pointer') {
+            if (state?.devinActive && state.layer === 2 && state.generation === event.generation &&
+                Number.isSafeInteger(event.timestamp) && Date.now() - event.timestamp < 120 &&
+                [event.dx, event.dy].every(n => Number.isFinite(n) && Math.abs(n) <= 45)) {
+              keyboard('move', event);
+            }
           } else if (state?.source === 'cloud' && event.type === 'recent') {
             decisionController?.abort();
-            void recent(event.key, true);
-          } else if (state) {
+            if (state.devinActive && event.generation === state.generation) void recent(event.key, true, event.generation);
+          } else if (state?.devinActive) {
             void route(event);
           }
         } catch { return peer.destroy(); }
@@ -209,7 +231,10 @@ function activate(context) {
     status, output, commands.registerCommand('devinMicro.slots', pick),
     commands.registerCommand('devinMicro.log', () => output.show()),
     workspace.onDidChangeConfiguration(e => {
-      if (e.affectsConfiguration('devinMicro.source')) subscribe();
+      if (e.affectsConfiguration('devinMicro.source') || e.affectsConfiguration('devinMicro.preview')) {
+        stopKeyboard();
+        subscribe();
+      }
     }),
     window.onDidChangeWindowState(({focused}) => {
       if (!focused) { decisionController?.abort(); stopKeyboard(); }
@@ -218,7 +243,7 @@ function activate(context) {
         if (state?.source === 'cloud') void recent();
       }
     }),
-    {dispose() { disposed = true; decisionController?.abort(); stopKeyboard(); clearTimeout(retry); socket?.destroy(); }}
+    {dispose() { disposed = true; clearInterval(refreshRows); decisionController?.abort(); stopKeyboard(); clearTimeout(retry); socket?.destroy(); }}
   );
   update(null);
   connect();

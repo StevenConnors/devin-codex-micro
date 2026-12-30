@@ -18,7 +18,10 @@ def sidebar_slots(rows):
         if not isinstance(sid, str) or not re.fullmatch(r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})', sid):
             raise ValueError('Unsupported Recent session')
         title = ' '.join(row['title'].split())[:72] or 'Untitled'
-        slots.append(dict(id=sid, title=title, source='cloud', state='assigned'))
+        state = row.get('state')
+        if state not in ('review', 'working', 'waiting'):
+            state = 'assigned'
+        slots.append(dict(id=sid, title=title, source='cloud', state=state))
     return slots + [None] * (6 - len(slots))
 
 

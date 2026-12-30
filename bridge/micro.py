@@ -16,6 +16,7 @@ import time
 
 from vendor import codex_micro as hid
 from cloud import Feed, sidebar_slots
+from layers import LayerGate, Pointer, DEVIN_LAYER
 
 ROOT = Path.home() / ".devin-micro"
 SOCKET = str(ROOT / "pad.sock")
@@ -25,7 +26,7 @@ EVENTS = {
     "SessionEnd": None,
 }
 COLORS = {"assigned": 0xFFFFFF, "idle": 0x756F93, "working": 0x277BFF, "waiting": 0xFF9900,
-          "stopped": 0x28BC78, "tool-error": 0xE03845}
+          "review": 0x28BC78, "stopped": 0x28BC78, "tool-error": 0xE03845}
 CONTROLS = ("ACT06", "ACT07", "ACT08", "ACT09", "ACT10", "ACT11", "ACT12",
             "ENC_CLK", "ENC_CW", "ENC_CC")
 DIRECTIONS = ("RIGHT", "DOWN", "LEFT", "UP")
@@ -178,6 +179,10 @@ class SimulatedPad(hid.Device):
 class Server:
     def __init__(self, simulation):
         self.simulation = simulation
+        self.gate = LayerGate()
+        self.pointer = Pointer()
+        self.pointer_clients = set()
+        self.generation = 0
         self.board = Board()
         self.remote = Board()
         self.feed = Feed()
@@ -208,6 +213,57 @@ class Server:
         if editor in self.sidebar_clients:
             return self.sidebar
         return self.remote if editor in self.cloud_clients else self.board
+
+    @property
+    def devin_active(self):
+        return self.simulation or self.gate.layer == DEVIN_LAYER
+
+    def layer_changed(self):
+        self.generation += 1
+        self.pointer.reset()
+        self.dial_down = None
+        self.board.reset_inputs()
+        self.dirty = self.devin_active
+        self.broadcast()
+
+    def receive_hardware(self, payload):
+        previous = self.gate.layer
+        if self.gate.accept(payload):
+            if self.gate.layer != previous:
+                self.layer_changed()
+            return
+        if not self.devin_active or not self.editors:
+            return
+        method = payload.get('method', payload.get('m'))
+        if method == hid.EVENT_JOYSTICK and self.editors[-1] in self.pointer_clients:
+            self.pointer.sample(payload.get('params', payload.get('p')))
+        elif method == hid.EVENT_KEY:
+            self.gate.queue((self.editors[-1], payload))
+
+    def service_hardware(self):
+        if self.gate.confirmed:
+            self.pointer.confirm(self.gate.sent)
+            for editor, event in self.gate.drain():
+                if not self.editors or self.editors[-1] is not editor:
+                    continue
+                if event.get('type') == 'slot':
+                    self.send(editor, event)
+                else:
+                    self.receive_pad(event)
+            if self.dirty and self.devin_active:
+                self.device.send(self.lights())
+                self.dirty = False
+        previous = self.gate.layer
+        now = time.monotonic()
+        delta = self.pointer.step(now)
+        if (delta and self.devin_active and self.editors and
+                self.editors[-1] in self.pointer_clients):
+            self.send(self.editors[-1], dict(type='pointer', dx=delta[0], dy=delta[1],
+                                             generation=self.generation, timestamp=int(time.time() * 1000)))
+        moving = self.pointer.speed and now >= self.pointer.valid_until - 0.10
+        self.gate.poll(self.device, urgent=self.devin_active and (self.dirty or moving))
+        if previous != self.gate.layer:
+            self.layer_changed()
 
     def lights(self):
         return led_message(self.active.slots, self.active.selected)
@@ -241,6 +297,9 @@ class Server:
         self.cloud_clients.discard(conn)
         self.sidebar_clients.discard(conn)
         self.keyboard_clients.discard(conn)
+        if conn in self.pointer_clients:
+            self.pointer_clients.discard(conn)
+            self.pointer.reset()
         if self.active is not before:
             self.dirty = True
         if conn in self.buffers:
@@ -259,6 +318,7 @@ class Server:
         cloud = board is not self.board
         status = self.sidebar_status if board is self.sidebar else self.feed.status
         return dict(type='state', slots=board.slots, device=self.status,
+                    layer=self.gate.layer, devinActive=self.devin_active, generation=self.generation,
                     source='cloud' if cloud else 'local', selected=board.selected,
                     feed=status if cloud else 'ready')
 
@@ -288,7 +348,7 @@ class Server:
                 self.send(editor, dict(type='key', key=key, source='local' if board is self.board else 'cloud'))
                 return
             if board is self.sidebar and key in AGENTS + ('ENC_CW', 'ENC_CC'):
-                self.send(editor, {'type': 'recent', 'key': key})
+                self.send(editor, {'type': 'recent', 'key': key, 'generation': self.generation})
                 return
             action = board.action(key)
             if board is not self.board:
@@ -309,12 +369,16 @@ class Server:
                 self.cloud_clients.discard(conn)
                 self.sidebar_clients.discard(conn)
                 self.keyboard_clients.discard(conn)
+                self.pointer_clients.discard(conn)
+                if data.get('pointer') is True and not self.simulation:
+                    self.pointer_clients.add(conn)
                 if data.get('keyboard') is True:
                     self.keyboard_clients.add(conn)
                 if data.get('source') == 'cloud' and not self.simulation:
                     self.cloud_clients.add(conn)
                     if data.get('sidebar') is True:
                         self.sidebar_clients.add(conn)
+            self.pointer.reset()
             if conn in self.editors:
                 self.editors.remove(conn)
             if data.get("focused") is True or op == "focus":
@@ -328,6 +392,7 @@ class Server:
             if conn is not self.editors[-1]:
                 return
             board = self.sidebar
+            previous = board.slots, self.sidebar_status
             selected = board.slots[board.selected]['id'] if board.selected is not None else None
             try:
                 board.slots = sidebar_slots(data.get('rows'))
@@ -337,10 +402,13 @@ class Server:
                 self.sidebar_status = 'unavailable'
             board.selected = next((i for i, s in enumerate(board.slots) if s and s['id'] == selected), None)
             key = data.get('key')
-            if key in AGENTS + ('ENC_CW', 'ENC_CC') and any(board.slots):
+            if not key and previous == (board.slots, self.sidebar_status):
+                return
+            if (self.devin_active and data.get('generation') == self.generation and
+                    key in AGENTS + ('ENC_CW', 'ENC_CC') and any(board.slots)):
                 action = board.action(key)
                 if action.get('id'):
-                    self.send(conn, dict(action, source='cloud', tap=key in AGENTS))
+                    self.gate.queue((conn, dict(action, source='cloud', tap=key in AGENTS)))
             self.refresh()
             return
         if op == 'select' and conn in self.cloud_clients:
@@ -358,7 +426,9 @@ class Server:
                 self.receive_pad(event)
         elif op == "status":
             leds = self.device.leds if self.simulation else self.lights()
-            self.send(conn, dict(self.snapshot(), editors=len(self.editors), cloudEditors=len(self.cloud_clients), leds=leds))
+            self.send(conn, dict(self.snapshot(), editors=len(self.editors), cloudEditors=len(self.cloud_clients),
+                                 pointerReady=self.devin_active and bool(self.editors) and self.editors[-1] in self.pointer_clients,
+                                 leds=leds if self.devin_active else None))
         self.close(conn)
 
     def pump(self, timeout=0):
@@ -403,9 +473,7 @@ class Server:
             self.device.request_stop()
             return
         self.poll_cloud()
-        if self.dirty:
-            self.device.send(self.lights())
-            self.dirty = False
+        self.service_hardware()
         if time.monotonic() >= self.next_check:
             self.next_check = time.monotonic() + 2
             if hid.device_identity() != (self.device.transport, self.device.registry_id):
@@ -421,25 +489,23 @@ class Server:
                 pad = hid.open_device()
                 if pad:
                     with pad:
-                        if not pad.self_test():
+                        status = pad.self_test()
+                        if not status:
                             raise hid.DeviceError("No device.status reply")
                         self.device = pad
                         self.status = pad.transport
-                        self.dirty = True
+                        self.gate.observe(status)
                         self.next_check = time.monotonic() + 2
-                        self.broadcast()
-                        pad.stream(self.receive_pad, on_tick=self.tick, tick_interval=0.025)
-                        if not self.running:
-                            pad.send(led_message([None] * 6))
+                        self.layer_changed()
+                        pad.stream(self.receive_hardware, on_tick=self.tick, tick_interval=0.025)
             except (hid.DeviceError, OSError) as error:
                 print(error, file=sys.stderr)
             finally:
                 if self.device:
                     self.device = None
                     self.status = "offline"
-                    self.board.reset_inputs()
-                    self.dial_down = None
-                    self.broadcast()
+                    self.gate.reset()
+                    self.layer_changed()
                 next_try = time.monotonic() + 2
 
 

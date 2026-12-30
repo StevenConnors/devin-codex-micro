@@ -28,6 +28,7 @@ class PadTest(unittest.TestCase):
             for identity in ((transport, 101), (transport, 102), None, ('other', 101)):
                 server.next_check = 0
                 with patch.object(hid, 'device_identity', return_value=identity), \
+                     patch.object(server.device, 'send'), \
                      patch.object(server.device, 'request_stop') as stop:
                     server.tick()
                     self.assertEqual(stop.called, identity != (transport, 101))

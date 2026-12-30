@@ -67,6 +67,28 @@ static CGRect viewport(id list, id window) {
     return CGRectZero;
 }
 
+static NSString *sidebarState(NSArray *children, id link) {
+    NSString *state = @"assigned";
+    NSString *title = attr(link, @"AXDescription");
+    for (id item in children) {
+        if ([item isEqual:link]) continue;
+        NSString *role = attr(item, @"AXRole");
+        if (([role isEqual:@"AXLink"] || [role isEqual:@"AXPopUpButton"]) &&
+            hasClass(item, @"text-green")) {
+            NSString *badge = [attr(item, @"AXDescription") lowercaseString];
+            if ([badge containsString:@"open pull request"] && ![badge containsString:@"draft"])
+                return @"review";
+        }
+        if (![role isEqual:@"AXStaticText"]) continue;
+        NSString *value = attr(item, @"AXValue");
+        if (![value isKindOfClass:NSString.class] || [value isEqual:title]) continue;
+        if ([value isEqual:@"Working"]) state = @"working";
+        if ([value isEqual:@"Waiting"] || [value hasPrefix:@"Waiting for "] ||
+            [value hasPrefix:@"Devin is waiting for "]) state = @"waiting";
+    }
+    return state;
+}
+
 static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
     if (rows.count >= 6 || depth > 24) return;
     if (hasClass(node, @"opacity-0") || hasClass(node, @"grid-rows-[0fr]")) return;
@@ -78,6 +100,7 @@ static void collect(CGRect clip, id node, NSMutableArray *rows, int depth) {
             NSString *path = [attr(child, @"AXURL") path];
             if (![path hasPrefix:@"/sessions/"] || !CGRectIntersectsRect(clip, bounds(child))) return;
             [rows addObject:@{@"id": [path substringFromIndex:10],
+                              @"state": sidebarState(children, child),
                               @"title": attr(child, @"AXDescription") ?: @"Untitled"}];
             return;
         }
