@@ -32,6 +32,7 @@ COLORS = {
     "waiting": 0xFF6D00,
     "unread": 0x00FF4C, "review": 0x00FF4C, "stopped": 0x00FF4C,
     "error": 0xFF0033, "tool-error": 0xFF0033,
+    "bot": 0xA855F7,
 }
 CONTROLS = ("ACT06", "ACT07", "ACT08", "ACT09", "ACT10", "ACT11", "ACT12",
             "ENC_CLK", "ENC_CW", "ENC_CC")
@@ -198,10 +199,13 @@ class Server:
         self.sidebar_clients = set()
         self.keyboard_clients = set()
         self.sidebar = Board()
+        self.bots = Board()
+        self.sidebar_view = self.sidebar
         self.sidebar_status = "loading"
         self.dial_down = None
         self.sel = selectors.DefaultSelector()
         self.editors = []
+        self.versions = {}
         self.buffers = {}
         self.device = None
         self.status = "simulated" if simulation else "offline"
@@ -219,7 +223,7 @@ class Server:
 
     def for_editor(self, editor):
         if editor in self.sidebar_clients:
-            return self.sidebar
+            return self.sidebar_view
         return self.remote if editor in self.cloud_clients else self.board
 
     @property
@@ -258,8 +262,8 @@ class Server:
                 if not self.editors or self.editors[-1] is not editor:
                     continue
                 if event.get('type') == 'slot':
-                    slot = self.sidebar.slots[event['index']]
-                    if self.active is self.sidebar and slot and slot['id'] == event['id']:
+                    slot = self.sidebar_view.slots[event['index']]
+                    if self.active is self.sidebar_view and slot and slot['id'] == event['id']:
                         self.send(editor, event)
                 else:
                     self.receive_pad(event)
@@ -311,6 +315,7 @@ class Server:
         if conn in self.editors:
             self.editors.remove(conn)
         self.cloud_clients.discard(conn)
+        self.versions.pop(conn, None)
         self.sidebar_clients.discard(conn)
         self.keyboard_clients.discard(conn)
         if conn in self.pointer_clients:
@@ -332,7 +337,7 @@ class Server:
     def snapshot(self, editor=None):
         board = self.active if editor is None else self.for_editor(editor)
         cloud = board is not self.board
-        status = self.sidebar_status if board is self.sidebar else self.feed.status
+        status = self.sidebar_status if board is self.sidebar_view else self.feed.status
         return dict(type='state', slots=board.slots, device=self.status,
                     layer=self.gate.layer, devinActive=self.devin_active, generation=self.generation,
                     source='cloud' if cloud else 'local', selected=board.selected,
@@ -363,7 +368,7 @@ class Server:
             if editor in self.keyboard_clients and key in ('ENC_CW', 'ENC_CC'):
                 self.send(editor, dict(type='key', key=key, source='local' if board is self.board else 'cloud'))
                 return
-            if board is self.sidebar and key in AGENTS + ('ENC_CW', 'ENC_CC'):
+            if board is self.sidebar_view and key in AGENTS + ('ENC_CW', 'ENC_CC'):
                 self.send(editor, {'type': 'recent', 'key': key, 'generation': self.generation})
                 return
             previous = board.selected
@@ -386,6 +391,7 @@ class Server:
         op = data.get("op")
         if op == "subscribe" or (op == "focus" and conn in self.editors):
             if op == 'subscribe':
+                self.versions[conn] = data.get('version')
                 self.cloud_clients.discard(conn)
                 self.sidebar_clients.discard(conn)
                 self.keyboard_clients.discard(conn)
@@ -411,12 +417,13 @@ class Server:
         if op == 'recent' and conn in self.sidebar_clients:
             if conn is not self.editors[-1] or data.get('generation', self.generation) != self.generation:
                 return
-            board = self.sidebar
-            previous = board.slots, board.selected, self.sidebar_status
+            previous = self.sidebar_view.slots, self.sidebar_view.selected, self.sidebar_status
+            bots = data.get('bots') is True
+            board = self.sidebar_view = self.bots if bots else self.sidebar
             selected = board.slots[board.selected]['id'] if board.selected is not None else None
             try:
                 rows = data.get('rows')
-                board.slots = sidebar_slots(rows)
+                board.slots = sidebar_slots(rows, bots)
                 current = [row['id'] for row in rows if row.get('selected') is True]
                 if len(current) == 1:
                     selected = current[0]
@@ -451,6 +458,7 @@ class Server:
         elif op == "status":
             leds = self.device.leds if self.simulation else self.lights()
             self.send(conn, dict(self.snapshot(), editors=len(self.editors), cloudEditors=len(self.cloud_clients),
+                                 extension=self.versions.get(self.editors[-1]) if self.editors else None,
                                  pointerReady=self.devin_active and bool(self.editors) and self.editors[-1] in self.pointer_clients,
                                  leds=leds if self.devin_active else None))
         self.close(conn)

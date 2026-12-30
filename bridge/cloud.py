@@ -14,18 +14,19 @@ def session_state(row):
     return 'assigned'
 
 
-def sidebar_slots(rows):
+def sidebar_slots(rows, bots=False):
     if not isinstance(rows, list) or len(rows) > 6:
         raise ValueError('Unexpected Recent rows')
+    pattern = r'/bots/(?:chats/)?[a-zA-Z0-9_-]{1,128}' if bots else r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})'
     slots = []
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get('title'), str):
             raise ValueError('Invalid Recent row')
         sid = row.get('id')
-        if not isinstance(sid, str) or not re.fullmatch(r'(?:[0-9a-f]{32}|acp/devin-cli/[a-zA-Z0-9_-]{1,128})', sid):
+        if not isinstance(sid, str) or not re.fullmatch(pattern, sid):
             raise ValueError('Unsupported Recent session')
         title = ' '.join(row['title'].split())[:72] or 'Untitled'
-        slots.append(dict(id=sid, title=title, source='cloud', state=session_state(row)))
+        slots.append(dict(id=sid, title=title, source='cloud', state='bot' if bots else session_state(row)))
     return slots + [None] * (6 - len(slots))
 
 

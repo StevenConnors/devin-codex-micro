@@ -23,7 +23,7 @@ The table describes the [settings below](#2-apply-the-control-profile). USB and 
 
 | Physical control | Input | Cloud / Agents | Local |
 | --- | --- | --- | --- |
-| Translucent keys 1–6 | `AG00`–`AG05` | Open visible Recent row 1–6 | Open assigned session; show key list if empty |
+| Translucent keys 1–6 | `AG00`–`AG05` | Open Recent row or sidebar bot 1–6 | Open assigned session; show key list if empty |
 | Dial clockwise | `ENC_CW` | Tab, once per notch | Same |
 | Dial counterclockwise | `ENC_CC` | Shift+Tab, once per notch | Same |
 | **Dial click** | `ENC_CLK` | **Open a new Cloud session** | Open a new Local session |
@@ -100,13 +100,14 @@ For the moving rainbow rim, save **Rainbow** underglow on layer 2 with speed **0
 
 The key colors follow [Codex Micro](https://learn.chatgpt.com/docs/features/codex-micro). The selected key pulses in its status color. Desktop exposes only some statuses through Accessibility, so an unrecognized row stays white.
 
-| Key | Recent session |
+| Key | Desktop status |
 | --- | --- |
 | Orange (amber) | Needs your input or approval, even with a green PR badge |
 | Blue | Working |
 | Green | Completion signal or a green open, non-draft PR badge; not a CI guarantee |
 | Red | Error |
 | White | Idle or assigned without a recognized status |
+| Purple | Assigned bot |
 | Off | Unassigned |
 
 Quit other apps controlling the Micro. Use a USB data cable or pair a Bluetooth-capable Micro in **System Settings → Bluetooth**. Select layer 2. The bridge prefers USB when both transports are available and retries when disconnected. Start one bridge from the repository root and leave it running.

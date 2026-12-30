@@ -38,7 +38,8 @@ If the list is hidden or a key has no corresponding row, it won't open a
 substitute chat. Requires macOS Accessibility access and English Desktop UI.
 
 Press **SPLIT (ACT09)** to switch between Sessions and Bots in Cloud mode.
-With the Bots sidebar open, the six keys open the first six bots in order.
+With the Bots sidebar open, the keys turn purple and open the first six bots
+in order without sending a message. The selected bot pulses. Empty keys stay off.
 Remove any `ACT09` override from your bindings to enable the toggle.
 
 ## White dial
