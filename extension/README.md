@@ -27,13 +27,19 @@ and release to stop. Pointer movement requires Accessibility access.
 With the white dial on the left, the top pair maps to 1–2 and the four below
 to 3–6, each left to right. In Cloud mode the extension reads the visible
 **Recent** rows on focus, Agent Key press or when opening the key list. It also
-refreshes every five seconds while focused on layer 2. A green open pull request
-badge lights the corresponding key green. Draft PRs do not trigger this indicator.
+refreshes every five seconds while focused on layer 2. Orange means your input
+is needed and takes priority over a green open PR badge. Green also indicates
+completion, blue means working, red means error, white means idle or unknown,
+and empty keys are off. The selected key pulses.
 Expanded children count in place. Collapsed children, Automations and
 Participated do not count. Scroll
 or expand the sidebar to change the mapping. Use **Devin Micro: Show Agent Keys** to see the list.
 If the list is hidden or a key has no corresponding row, it won't open a
 substitute chat. Requires macOS Accessibility access and English Desktop UI.
+
+Press **SPLIT (ACT09)** to switch between Sessions and Bots in Cloud mode.
+With the Bots sidebar open, the six keys open the first six bots in order.
+Remove any `ACT09` override from your bindings to enable the toggle.
 
 ## White dial
 
@@ -43,13 +49,14 @@ new session instead. Holding for 650 ms opens the extension settings.
 
 ## Keyboard controls and Cloud voice prompts (macOS)
 
-Turn the dial right for Tab or left for Shift+Tab, one step per notch. CODEX
-sends Return to the focused Devin control. That can submit a draft, activate
+Turn the dial right for Tab or left for Shift+Tab, one step per notch. Outside
+dictation, CODEX sends Return to the focused Devin control. That can submit a draft, activate
 a button, or execute a terminal command. Switching away from Devin disables
 these controls. Preview mode logs the action without posting keyboard events.
 
-In a focused Agents chat, tap MIC to record. Tap MIC again to stop and edit,
-then press CODEX with the composer focused. To restore the old Cloud send
+In a focused Agents chat, tap MIC to record. Press CODEX while recording for
+Desktop's **Stop and send**. Tap MIC again instead to stop and edit,
+then press CODEX with the composer focused. To use the Cloud send
 button instead of Return, set `devinMicro.bindings` to `{"ACT12":"send"}`.
 Devin needs Accessibility access and microphone access.
 

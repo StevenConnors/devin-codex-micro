@@ -32,21 +32,23 @@ The table describes the [settings below](#2-apply-the-control-profile). USB and 
 | FAST | `ACT06` | Cycle modes | Cycle modes |
 | APPR | `ACT07` | Approve or Allow once | Same, on supported request cards |
 | REJ | `ACT08` | Decline, Deny, or Reject | Same, on supported request cards |
-| SPLIT | `ACT09` | Duplicate the current session | Open a new Local session |
+| SPLIT | `ACT09` | Toggle Sessions and Bots | Open a new Local session |
 | MIC | `ACT10` + `ACT11` | Start dictation; tap again to stop and edit | Invoke Desktop voice input if available |
-| CODEX logo | `ACT12` | Return in the focused Devin control | Same |
+| CODEX logo | `ACT12` | Stop and send while recording; otherwise Return | Return |
 
-**Dictation:** In a focused Agents chat, tap MIC, speak, then tap MIC again. Review the draft and press CODEX with the message box focused. CODEX is **Enter**, not a dedicated send button: it can also activate a focused button or run a command in a terminal.
+**Bots:** In Cloud mode, press SPLIT to switch views. Keep the sidebar open. Keys 1–6 open the first six bots in sidebar order, without sending a message. Remove any old `ACT09` override such as `new` or `fork` to use the toggle. The dial stays on New Session with the profile below.
+
+**Dictation:** Tap MIC, speak, then press CODEX **while recording**. Desktop's **Stop and send** finishes transcription and sends the message. To edit first, press MIC again instead. Outside dictation, CODEX sends Return to the focused Devin control, which can also activate a button or run a terminal command.
 
 **Approvals:** Review the request first. Both decision buttons must be visible on one unambiguous request card in the focused chat. APPR never selects *Allow for this session*. REJ does not stop a task. Use the on-screen controls for unsupported prompts or macOS dialogs.
 
-**Compatibility** — Recent chat switching, dictation, keyboard navigation, and Mac access decisions have been exercised on hardware with firmware 0.7.0. Mode, duplicate, and Local commands depend on the installed Desktop build.
+**Compatibility** — Both layers can emit the same key codes. The bridge checks the layer for Devin, but it cannot stop another controller from reacting on layer 2.
 
 ## Setup
 
 ### 1. Build and install on the Mac running Devin
 
-Use a signed-in Devin Desktop with an English UI, Python 3.9+ (standard library only), Node.js 22 with npm, and Xcode Command Line Tools (`xcode-select --install` if missing). Clone to a permanent location. The VSIX contains the extension and three native helpers built on this Mac. The Python bridge runs separately from the checkout.
+Use a signed-in Devin Desktop with an English UI, Python 3.9+ (standard library only), Node.js 22 with npm, and Xcode Command Line Tools (`xcode-select --install` if missing). Clone to a permanent location. The VSIX contains the extension and native helpers built on this Mac. The Python bridge runs separately from the checkout.
 
 **Upgrading?** Stop the existing bridge first. For a login job, check its paths with `launchctl print "gui/$(id -u)/local.devin-micro"` and unload it with `launchctl bootout "gui/$(id -u)/local.devin-micro"`. Update the checkout the bridge uses, rebuild and reinstall the VSIX from the same revision, then repeat [Start at login](#start-at-login) after checking the controls. If moving folders, [remove the old hooks](#remove) before enabling them at the new path.
 
@@ -94,7 +96,18 @@ On the Micro tested over USB with **firmware 0.7.0**, layer 2 started blank. If 
 | Dial counterclockwise, clockwise, click | `ENC_CC`, `ENC_CW`, `ENC_CLK` |
 | Analog stick | `VENDOR` |
 
-For the moving rainbow rim, save **Rainbow** underglow on layer 2 with speed **0.55** and brightness **1**. The six translucent keys show session status independently. In Cloud mode, a green open pull request badge on a visible Recent row lights its key green. Draft PRs do not trigger this indicator.
+For the moving rainbow rim, save **Rainbow** underglow on layer 2 with speed **0.55** and brightness **1**. The bridge only updates the six translucent keys.
+
+The key colors follow [Codex Micro](https://learn.chatgpt.com/docs/features/codex-micro). The selected key pulses in its status color. Desktop exposes only some statuses through Accessibility, so an unrecognized row stays white.
+
+| Key | Recent session |
+| --- | --- |
+| Orange (amber) | Needs your input or approval, even with a green PR badge |
+| Blue | Working |
+| Green | Completion signal or a green open, non-draft PR badge; not a CI guarantee |
+| Red | Error |
+| White | Idle or assigned without a recognized status |
+| Off | Unassigned |
 
 Quit other apps controlling the Micro. Use a USB data cable or pair a Bluetooth-capable Micro in **System Settings → Bluetooth**. Select layer 2. The bridge prefers USB when both transports are available and retries when disconnected. Start one bridge from the repository root and leave it running.
 
@@ -151,9 +164,9 @@ This updates `~/.config/devin/config.json`, preserving other settings but reform
 
 | Local key light | Last reported event |
 | --- | --- |
-| Lavender | Session started |
+| White | Session started |
 | Blue | Prompt submitted or tool running/succeeded |
-| Pulsing amber | Permission requested |
+| Amber | Permission requested |
 | Red | Tool failed |
 | Green | Turn stopped, not necessarily successful |
 | Off | Unassigned or ended |
