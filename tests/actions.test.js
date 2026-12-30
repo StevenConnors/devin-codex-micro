@@ -117,18 +117,39 @@ test('one keyboard action per focused notch or logo press; preview and off stay 
     const {send, calls} = harness();
     const actions = [];
     const keyboard = action => actions.push(action);
+    const composer = action => { actions.push(action + ' check'); return 'Enter'; };
+    const helpers = {keyboard, composer};
     for (const k of ['ENC_CW','ENC_CW','ENC_CC','ACT12','ENC_CC']) {
       const event = {...key(k), source};
-      await send(event, {keyboard, focused:false});
-      await send(event, {keyboard, preview:true});
-      await send(event, {keyboard, bindings:{[k]:'off'}});
-      await send(event, {keyboard});
+      await send(event, {...helpers, focused:false});
+      await send(event, {...helpers, preview:true});
+      await send(event, {...helpers, bindings:{[k]:'off'}});
+      await send(event, helpers);
     }
-    assert.deepEqual(actions, ['tab','tab','shiftTab','enter','shiftTab']);
+    assert.deepEqual(actions, ['tab','tab','shiftTab','enter check','enter','shiftTab']);
     assert.deepEqual(calls, []);
   }
 });
 
+test('Enter never falls through to Return or a chat command after a recording, busy or failed check', async () => {
+  for (const source of ['cloud', 'local']) {
+    const {send, calls} = harness();
+    const event = {...key('ACT12'), source};
+    for (const result of ['Stop and send', 'Send voice message', 'Processing…', undefined, '', 'Send']) {
+      const actions = [];
+      await send(event, {
+        composer: async action => { actions.push(action); return result; },
+        keyboard: assert.fail
+      });
+      assert.deepEqual(actions, ['enter']);
+    }
+    await assert.rejects(send(event, {keyboard: assert.fail}), /No composer/);
+    await assert.rejects(send(event, {
+      composer: async () => { throw Error('AXPress timed out'); }, keyboard: assert.fail
+    }), /AXPress timed out/);
+    assert.deepEqual(calls, []);
+  }
+});
 
 test('only explicit physical decision keys work; no fallback to chat or keyboard', async () => {
   const {send, calls} = harness();

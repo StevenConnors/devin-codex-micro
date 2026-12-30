@@ -65,7 +65,7 @@ function activate(context) {
     const changed = value?.generation !== state?.generation;
     if (changed || !value?.devinActive) {
       lastTap = undefined;
-      decisionController?.abort();
+      composerController?.abort();
       stopKeyboard();
     }
     state = value;
@@ -105,36 +105,46 @@ function activate(context) {
         keyProcess.stdin.write(`${pointer.timestamp} move ${pointer.dx} ${pointer.dy}\n`);
     } else keyProcess.stdin.write(`${Date.now()} ${action}\n`);
   }
-  let pressing = false, lastDecision = 0, decisionController;
+  let lastDecision = 0, lastVoiceSend = 0, composerController;
   async function composer(action) {
-    if (pressing || !window.state.focused) return log('Ignored concurrent or unfocused composer action.');
+    if (composerController || !window.state.focused) return log('Ignored concurrent or unfocused composer action.');
+    if (action === 'enter' && (!state?.devinActive || state.layer !== 2 || Date.now() - lastVoiceSend < 1000))
+      return log('Ignored inactive or repeated Enter.');
     const decision = action === 'approve' || action === 'decline';
     if (decision) {
       if (Date.now() - lastDecision < 1000) return log('Ignored repeated decision.');
       lastDecision = Date.now();
-      decisionController = new AbortController();
     }
-    pressing = true;
+    composerController = new AbortController();
+    const {signal} = composerController;
+    const start = Date.now();
     try {
       const {stdout} = await execFile(path.join(__dirname, 'composer'), [action], {
-        timeout: 2500, signal: decisionController?.signal
+        timeout: 2500, signal
       });
-      log(`Pressed: ${stdout.trim()}`);
+      if (signal.aborted) return;
+      const result = stdout.trim();
+      if (action === 'enter' && result === 'Enter') {
+        if (Date.now() - start > 500) return log('Ignored stale Enter.');
+        return result;
+      }
+      if (result === 'Stop and send' || result === 'Send voice message') lastVoiceSend = Date.now();
+      log(`Pressed: ${result}`);
     } catch (error) {
+      if (signal.aborted) return;
       const reason = error.stdout?.trim() || 'Could not reach the composer.';
       log(`Composer: ${reason}`);
       window.setStatusBarMessage(`Micro: ${reason}`, 4000);
       if (reason.includes('Accessibility')) void window.showWarningMessage(`Micro: ${reason}`);
     } finally {
-      decisionController = undefined;
-      pressing = false;
+      composerController = undefined;
     }
   }
   const cancelled = Symbol('cancelled');
   async function route(event) {
     try {
       const config = workspace.getConfiguration('devinMicro');
-      if (event.type === 'slot') decisionController?.abort();
+      if (event.type === 'slot') composerController?.abort();
       if (event.source === 'cloud' && event.type === 'slot' && event.id && event.tap) {
         log(`Recent key ${event.index + 1}`);
         const now = Date.now();
@@ -218,7 +228,7 @@ function activate(context) {
               keyboard('move', event);
             }
           } else if (state?.source === 'cloud' && event.type === 'recent') {
-            decisionController?.abort();
+            composerController?.abort();
             if (state.devinActive && event.generation === state.generation) void recent(event.key, true, event.generation);
           } else if (state?.devinActive) {
             void route(event);
@@ -232,7 +242,7 @@ function activate(context) {
       if (!['ENOENT', 'ECONNREFUSED'].includes(err.code)) log(`Socket: ${err.code}`);
     });
     peer.on('close', () => {
-      decisionController?.abort();
+      composerController?.abort();
       stopKeyboard();
       if (disposed) return;
       if (state) log('Bridge disconnected');
@@ -245,18 +255,19 @@ function activate(context) {
     commands.registerCommand('devinMicro.log', () => output.show()),
     workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration('devinMicro.source') || e.affectsConfiguration('devinMicro.preview')) {
+        composerController?.abort();
         stopKeyboard();
         subscribe();
       }
     }),
     window.onDidChangeWindowState(({focused}) => {
-      if (!focused) { decisionController?.abort(); stopKeyboard(); }
+      if (!focused) { composerController?.abort(); stopKeyboard(); }
       if (focused && socket?.readyState === 'open') {
         socket.write('{"op":"focus"}\n');
         if (state?.source === 'cloud') void recent();
       }
     }),
-    {dispose() { disposed = true; clearInterval(refreshRows); decisionController?.abort(); stopKeyboard(); clearTimeout(retry); socket?.destroy(); }}
+    {dispose() { disposed = true; clearInterval(refreshRows); composerController?.abort(); stopKeyboard(); clearTimeout(retry); socket?.destroy(); }}
   );
   update(null);
   connect();
