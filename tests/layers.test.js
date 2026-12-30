@@ -59,4 +59,13 @@ test('only fresh layer 2 motion reaches the pointer helper, and preview suppress
   assert.equal(motion.length, 1);
   assert.match(motion[0], / move 4 0/);
   assert(sent.some(x => x.rows?.[0]?.state === 'review'));
+
+  preview = false;
+  const routed = [];
+  vscode.commands.getCommands = async () => ['devin.desktopShell.navigate'];
+  vscode.commands.executeCommand = async (...args) => { routed.push(args); return true; };
+  fire({type: 'slot', source: 'cloud', index: 0, id: 'a'.repeat(32)});
+  state(1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(routed, [], 'switching layers cancels pending Desktop command lookups');
 });

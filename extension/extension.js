@@ -130,6 +130,7 @@ function activate(context) {
       pressing = false;
     }
   }
+  const cancelled = Symbol('cancelled');
   async function route(event) {
     try {
       const config = workspace.getConfiguration('devinMicro');
@@ -148,11 +149,23 @@ function activate(context) {
         }
         lastTap = {id: event.id, time: now};
       }
-      await dispatch(commands, event, {
+      const peer = socket, generation = state?.generation;
+      const guardedCommands = {
+        getCommands: (...args) => commands.getCommands(...args),
+        executeCommand: (...args) => {
+          if (disposed || peer !== socket || peer?.readyState !== 'open' ||
+              generation !== state?.generation || !state?.devinActive ||
+              workspace.getConfiguration('devinMicro').get('preview', false) ||
+              (event.type !== 'slot' && !window.state.focused)) throw cancelled;
+          return commands.executeCommand(...args);
+        }
+      };
+      await dispatch(guardedCommands, event, {
         bindings: config.get('bindings', {}), preview: config.get('preview', false),
         focused: window.state.focused, composer, keyboard, device: state?.device
       }, line => { lastAction = line; log(line); });
     } catch (err) {
+      if (err === cancelled) return;
       lastAction = 'Dispatch failed';
       log(`${lastAction}: ${err.message}`);
       if (err.message.startsWith('No ')) {
@@ -186,7 +199,7 @@ function activate(context) {
     let buffer = '';
     peer.setEncoding('utf8');
     peer.on('connect', () => {
-      log('Bridge connected (0.7.0)');
+      log(`Bridge connected (extension ${require('./package.json').version})`);
       subscribe();
       void inspectCommands();
     });
