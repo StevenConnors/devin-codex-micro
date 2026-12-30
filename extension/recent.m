@@ -184,5 +184,6 @@ int main(void) {
         NSData *data = [NSJSONSerialization dataWithJSONObject:rows options:0 error:NULL];
         if (!data) return 5;
         fwrite(data.bytes, 1, data.length, stdout);
+        return 0;
     }
 }
