@@ -72,6 +72,32 @@ class HardwareTests(unittest.TestCase):
         s.process(self.editor, dict(op='recent', key='AG00', rows=[dict(id='a'*32, title='Test')], generation=old))
         self.confirm(2)
         self.assertEqual(self.actions(), [])
+        self.assertEqual(s.sidebar.slots, [None] * 6)
+
+    def test_sidebar_reorder_before_confirmation_drops_navigation(self):
+        s = self.server
+        s.process(self.editor, dict(op='subscribe', source='cloud', sidebar=True, focused=True))
+        self.confirm(2)
+        rows = [dict(id=i*32, title='Test') for i in 'ab']
+        s.process(self.editor, dict(op='recent', key='AG00', rows=rows, generation=s.generation))
+        s.process(self.editor, dict(op='recent', rows=rows[::-1], generation=s.generation))
+        self.confirm(2)
+        self.assertEqual(self.actions(), [])
+
+    @patch('time.monotonic')
+    def test_confirmation_expires_before_delayed_service(self, clock):
+        clock.return_value = 5
+        self.confirm(2)
+        s = self.server
+        self.press('ACT09')
+        s.refresh()
+        s.service_hardware()
+        s.receive_hardware(dict(id=s.gate.request, result={'layer_index': 2}))
+        clock.return_value += 1
+        s.service_hardware()
+        self.assertEqual(self.actions(), [])
+        self.assertFalse(s.devin_active)
+        self.assertEqual(len(self.writes()), 1)
 
     def test_disconnect_or_timeout_discards_input(self):
         s = self.server

@@ -241,13 +241,18 @@ class Server:
             self.gate.queue((self.editors[-1], payload))
 
     def service_hardware(self):
+        if self.gate.confirmed and time.monotonic() >= self.gate.deadline:
+            self.gate.reset()
+            self.layer_changed()
         if self.gate.confirmed:
             self.pointer.confirm(self.gate.sent)
             for editor, event in self.gate.drain():
                 if not self.editors or self.editors[-1] is not editor:
                     continue
                 if event.get('type') == 'slot':
-                    self.send(editor, event)
+                    slot = self.sidebar.slots[event['index']]
+                    if self.active is self.sidebar and slot and slot['id'] == event['id']:
+                        self.send(editor, event)
                 else:
                     self.receive_pad(event)
             if self.dirty and self.devin_active:
@@ -389,7 +394,7 @@ class Server:
             self.send(conn, self.snapshot(conn))
             return
         if op == 'recent' and conn in self.sidebar_clients:
-            if conn is not self.editors[-1]:
+            if conn is not self.editors[-1] or data.get('generation', self.generation) != self.generation:
                 return
             board = self.sidebar
             previous = board.slots, self.sidebar_status
