@@ -1,6 +1,6 @@
 # Devin Micro
 
-Devin Micro 0.8.1 connects a Codex Micro to Devin Desktop on macOS. Run the
+Devin Micro 0.8.2 connects a Codex Micro to Devin Desktop on macOS. Run the
 matching Python bridge from the [repository](https://github.com/StevenConnors/devin-codex-micro#setup)
 on this Mac. The VSIX contains the Desktop extension and native helpers.
 Session routes and composer commands are internal and may change between builds.
@@ -38,8 +38,9 @@ If the list is hidden or a key has no corresponding row, it won't open a
 substitute chat. Requires macOS Accessibility access and English Desktop UI.
 
 Press **FAST (ACT06)** to mark the current Cloud session done. Keep Devin
-focused and **Recent** expanded. FAST ignores Bots and repeated presses within
-1.5 seconds. Local hook mode keeps mode cycling.
+focused and **Recent** expanded. A second press after 1.5 seconds marks the chat
+not done. FAST ignores Bots and an ambiguous or different selected Recent chat.
+Local hook mode keeps mode cycling.
 
 Press **SPLIT (ACT09)** to switch between Sessions and Bots in Cloud mode.
 With the Bots sidebar open, the keys turn purple and open the first six bots
