@@ -179,6 +179,11 @@ static void collectCurrent(id node, NSMutableArray *links, int depth) {
         }
         return;
     }
+    // A current link outside a recognized row is ambiguous, not "no current chat".
+    if ([attr(node, @"AXARIACurrent") isEqual:@"page"]) {
+        [links addObject:NSNull.null];
+        return;
+    }
     for (id child in attr(node, @"AXChildren")) collectCurrent(child, links, depth+1);
 }
 
@@ -189,6 +194,7 @@ static NSString *currentSession(id list, CGRect clip) {
     NSString *path = nil;
     BOOL visible = NO;
     for (id link in links) {
+        if (link == NSNull.null) return nil;
         NSString *candidate = [attr(link, @"AXURL") path];
         if (![candidate hasPrefix:@"/sessions/"] || (path && ![candidate isEqual:path])) return nil;
         path = candidate;
